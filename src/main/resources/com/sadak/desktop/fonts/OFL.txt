@@ -1,0 +1,9 @@
+Fonts bundled with Sadak desktop
+
+Archivo        Copyright 2016 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+Anek Gurmukhi  Copyright 2021 The Anek Project Authors (https://github.com/EkType/Anek)
+
+Both are licensed under the SIL Open Font License, Version 1.1.
+The licence is available with a FAQ at https://openfontlicense.org
+
+The font files are static instances downloaded from Google Fonts; they are used unmodified.
