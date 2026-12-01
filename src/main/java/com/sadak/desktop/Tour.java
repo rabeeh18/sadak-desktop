@@ -42,7 +42,13 @@ final class Tour {
         if (dir == null) {
             return;
         }
-        Thread t = new Thread(() -> run(scene, new File(dir)), "sadak-tour");
+        Thread t = new Thread(() -> {
+            if (Boolean.getBoolean("sadak.tour.report")) {
+                ReportTour.run(scene, new File(dir));
+            } else {
+                run(scene, new File(dir));
+            }
+        }, "sadak-tour");
         t.setDaemon(true);
         t.start();
     }
@@ -161,7 +167,7 @@ final class Tour {
         }
     }
 
-    private static void fx(Runnable r) throws InterruptedException {
+    static void fx(Runnable r) throws InterruptedException {
         CountDownLatch done = new CountDownLatch(1);
         Platform.runLater(() -> {
             try {
@@ -173,7 +179,7 @@ final class Tour {
         done.await();
     }
 
-    private static void shot(Scene scene, File dir, String name) throws Exception {
+    static void shot(Scene scene, File dir, String name) throws Exception {
         WritableImage[] img = new WritableImage[1];
         fx(() -> img[0] = scene.snapshot(null));
         PixelReader px = img[0].getPixelReader();
@@ -189,13 +195,13 @@ final class Tour {
         log.info("Saved " + name);
     }
 
-    private static void waitFor(java.util.function.BooleanSupplier ok, int seconds) {
+    static void waitFor(java.util.function.BooleanSupplier ok, int seconds) {
         for (int i = 0; i < seconds * 2 && !ok.getAsBoolean(); i++) {
             sleep(500);
         }
     }
 
-    private static void sleep(long ms) {
+    static void sleep(long ms) {
         try {
             Thread.sleep(ms);
         } catch (InterruptedException e) {

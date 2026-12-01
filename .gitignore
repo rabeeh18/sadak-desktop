@@ -4,3 +4,7 @@ dist/
 .idea/
 *.iml
 .vscode/
+
+# report build output
+report/build/
+report/Sadak_Project_Report.pdf

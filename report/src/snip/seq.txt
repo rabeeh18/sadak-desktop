@@ -1,0 +1,23 @@
+    /** Next number from a code sequence, atomically (MySQL has no sequences). */
+    public static long nextValue(String sequence) {
+        update("UPDATE code_sequences SET next_value = LAST_INSERT_ID(next_value + 1) WHERE name = ?", sequence);
+        return one("SELECT LAST_INSERT_ID() - 1", rs -> rs.getLong(1)).orElseThrow();
+    }
+
+    private static void bind(PreparedStatement ps, Object... params) throws SQLException {
+        for (int i = 0; i < params.length; i++) {
+            Object p = params[i];
+            int idx = i + 1;
+            if (p == null) {
+                ps.setNull(idx, Types.NULL);
+            } else if (p instanceof Instant instant) {
+                ps.setObject(idx, LocalDateTime.ofInstant(instant, ZoneOffset.UTC));
+            } else if (p instanceof Enum<?> e) {
+                ps.setString(idx, e.name());
+            } else if (p instanceof LocalDate || p instanceof LocalTime || p instanceof LocalDateTime) {
+                ps.setObject(idx, p);
+            } else {
+                ps.setObject(idx, p);
+            }
+        }
+    }

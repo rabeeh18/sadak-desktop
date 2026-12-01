@@ -1,0 +1,19 @@
+    /** SELECT ... FOR UPDATE: a pessimistic row lock so two dispatchers cannot take the same vehicle. */
+    public Vehicle lock(long id) {
+        return Sql.one(SELECT + " WHERE v.id = ? FOR UPDATE", VehicleDao::map, id)
+            .orElseThrow(() -> new NotFoundException("Vehicle", id));
+    }
+
+    public void update(Trip t) {
+        int rows = Sql.update("""
+            UPDATE trips SET vehicle_id = ?, driver_id = ?, status = ?, planned_start = ?, planned_end = ?, actual_start = ?,
+                   actual_end = ?, total_weight_kg = ?, delay_adjust_min = ?, auto_complete_stops = ?, risk_score = ?,
+                   risk_band = ?, risk_reasons = ?, risk_evaluated_at = ?, version = version + 1
+            WHERE id = ? AND version = ?""",
+            t.vehicleId, t.driverId, t.status, t.plannedStart, t.plannedEnd, t.actualStart, t.actualEnd, t.totalWeightKg,
+            t.delayAdjustMin, t.autoCompleteStops, t.riskScore, t.riskBand, t.riskReasons, t.riskEvaluatedAt, t.id, t.version);
+        if (rows == 0) {
+            throw DataException.optimisticLock("Trip " + t.code);
+        }
+        t.version++;
+    }

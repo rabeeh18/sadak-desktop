@@ -1,0 +1,13 @@
+# Sadak: default settings
+# Database (MySQL 8). The bundled launcher starts the "sadak-mysql" Docker container when it is not running.
+db.url=jdbc:mysql://localhost:3306/sadak?useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&characterEncoding=UTF-8
+db.user=sadak
+db.password=sadak-local
+db.pool-size=12
+db.docker-container=sadak-mysql
+
+# Road routing (OSRM). Falls back to straight-line estimates when the server cannot be reached.
+routing.osrm-base-url=https://router.project-osrm.org
+routing.timeout-seconds=6
+routing.fallback-speed-kph=42
+routing.fallback-road-factor=1.3

@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<style>body{margin:0;background:#888}#g{display:flex;flex-wrap:wrap;gap:8px;padding:8px}canvas{background:#fff}</style></head>
+<body><div id="g"></div><script>
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+window.render = async (url, from, to, width) => {
+  const g = document.getElementById('g'); g.innerHTML = '';
+  const doc = await pdfjsLib.getDocument(url).promise;
+  for (let n = from; n <= Math.min(to, doc.numPages); n++) {
+    const pg = await doc.getPage(n); const v1 = pg.getViewport({ scale: 1 });
+    const vp = pg.getViewport({ scale: width / v1.width });
+    const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; g.appendChild(c);
+    await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+  }
+  return doc.numPages;
+};
+</script></body></html>

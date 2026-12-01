@@ -1,16 +1,19 @@
-# Sadak desktop
+# Sadak
 
-The desktop edition of **Sadak: fleet operations control tower**. It does what the web app does: live
-trucks on a map of Punjab, an ETA for every stop, rules that give each trip a light, incidents with one
-recommended fix, replacement trucks for breakdowns, planning, fleet, analytics, warehouse desks, the
-driver's phone screen and customer tracking. It is built on plain Java instead of Spring Boot:
+**Sadak: fleet operations control tower**, a Java desktop application. Live trucks on a map of Punjab,
+an ETA for every stop, rules that give each trip a light, incidents with one recommended fix,
+replacement trucks for breakdowns, planning, fleet, analytics, warehouse desks, the driver screen and
+customer tracking.
 
-| Layer | Web edition | Desktop edition |
-|---|---|---|
-| User interface | Thymeleaf pages, JavaScript | **JavaFX 21** (scenes, layouts, controls, TableView, charts, dialogs, event handlers); the live map is the same Leaflet sheet inside a JavaFX `WebView` |
-| Data access | Spring Data JPA, Hibernate | **Plain JDBC**: one DAO class per table, `PreparedStatement`, `ResultSet`, manual transactions |
-| Database | PostgreSQL 17 | **MySQL 8.4** |
-| Background work | `@Scheduled` | `ScheduledExecutorService` |
+| Layer | Built with |
+|---|---|
+| User interface | **JavaFX 21** (scenes, layouts, controls, TableView, ListView, charts, dialogs, FXML, CSS, event handlers); the live map is a Leaflet sheet inside a JavaFX `WebView` |
+| Data access | **Plain JDBC**: one DAO class per table, `PreparedStatement`, `ResultSet`, own connection pool, manual transactions |
+| Database | **MySQL 8.4** in Docker |
+| Background work | `ScheduledExecutorService`, an in-process event bus delivered after commit |
+
+The project report is in [docs/Sadak_Project_Report.pdf](docs/Sadak_Project_Report.pdf); its source
+(HTML, diagrams, screenshots) is in `report/`.
 
 ## Running it
 

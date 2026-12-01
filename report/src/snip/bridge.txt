@@ -1,0 +1,28 @@
+    /** Called from JavaScript; must stay strongly referenced, or the WebView forgets it. */
+    public class Bridge {
+        public void select(Object tripId) {
+            if (tripId instanceof Number n) {
+                long id = n.longValue();
+                javafx.application.Platform.runLater(() -> onSelect.accept(id));
+            }
+        }
+
+    ...
+
+        engine.getLoadWorker().stateProperty().addListener((obs, old, state) -> {
+            if (state == Worker.State.SUCCEEDED) {
+                JSObject window = (JSObject) engine.executeScript("window");
+                window.setMember("javaApp", bridge);
+                engine.executeScript("sadak.init(" + GSON.toJson(java.util.Map.of("compact", compact, "interactive", interactive)) + ")");
+                ready = true;
+                pending.forEach(engine::executeScript);
+                pending.clear();
+            }
+        });
+
+    ...
+
+    /** Calls {@code window.sadak.<function>(json)} once the page is ready. */
+    public void call(String function, Object argument) {
+        run("sadak." + function + "(" + (argument == null ? "null" : GSON.toJson(argument)) + ")");
+    }

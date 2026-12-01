@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Sadak: Fleet Operations Control Tower</title>
+<link rel="stylesheet" href="report.css"></head>
+<body>
+
+<!-- ============================================================ CHAPTER 1 -->
+<section class="chapter" style="break-before:auto">
+<div class="chapter-head"><div class="num">CHAPTER 1</div><h1>Introduction</h1></div>
+
+<h2 data-toc="1.1">1.1 Introduction to the Project</h2>
+<p>Every day a regional delivery company sends dozens of trucks out of its warehouses, each carrying parcels for five to eight drop points with a promised delivery time. Once a truck leaves the gate, the people responsible for it usually lose sight of it: a dispatcher finds out that a parcel is late only when the customer calls, a breakdown is reported by phone and handled from memory, and nobody can say with confidence which of the trucks on the road will miss its promise in the next hour.</p>
+<p><b>Sadak</b> (Hindi and Punjabi for “road”) is a Java desktop application that turns this into a live operations control tower. Trucks report their position continuously; the application recomputes an arrival time for every remaining stop, checks each trip against a set of explainable rules every four seconds, and gives every trip one of three lights: <i>On track</i>, <i>Watch</i> or <i>Needs action</i>. When something needs a person, the system opens an <i>incident</i>, notifies the dispatcher at once, and proposes the one fix that matters for that kind of problem: a new delivery time, a call to the driver, or a replacement truck chosen by distance, capacity, availability and licence validity.</p>
+<p>The application serves four kinds of users from a single program. <b>Dispatchers</b> work in the control tower: a live map, trip list, incident board, trip planning, shipment booking, fleet management and analytics. <b>Warehouse staff</b> run a desk for their own warehouse only: today’s departures, failed deliveries coming back, and customer complaints. <b>Drivers</b> use a phone-style screen to start trips, record arrivals, deliveries with the recipient’s name, failed attempts and breakdowns. <b>Customers</b> need no account: with a tracking number and the delivery PIN code they see their parcel’s status and arrival estimate, can leave a note for the driver, or report a problem that lands on the right warehouse desk.</p>
+<p>The project is built with Java 21 and <b>JavaFX 21</b> for the user interface (scenes and layouts, controls, <code>TableView</code>, <code>ListView</code>, charts, dialogs, an FXML form and CSS styling), <b>plain JDBC</b> with a DAO class per table for data access, and <b>MySQL 8.4</b> as the database, running in a Docker container on the same computer. No application framework is used: the connection pool, transactions, background scheduling and the event bus are written in plain Java. A built-in simulation engine drives synthetic trucks along real road geometry fetched from OSRM, so the whole system can be demonstrated end to end. The demo data set is a distribution network of six warehouses in Punjab with 26 vehicles and 24 drivers; the monitoring and incident logic is not tied to that region (see Section 1.4).</p>
+
+<h2 data-toc="1.2">1.2 Problem Statement</h2>
+<p>Small and mid-sized logistics operators typically manage last-mile delivery with spreadsheets, phone calls and messaging groups. This creates four concrete problems:</p>
+<ol>
+<li><b>No live visibility.</b> Once a trip starts, its position and progress are unknown until the driver calls in. Dispatchers cannot see which trucks are moving, stuck, off route, or silent.</li>
+<li><b>Late detection of delays.</b> A delivery is known to be late only after its deadline has passed. There is no arrival estimate per stop that accounts for how the truck is actually moving, so there is no time to warn the customer or act.</li>
+<li><b>Unstructured exception handling.</b> Breakdowns, long stops and route deviations are handled ad hoc. Nobody records who took the problem, what was done, or how long it took, and the same problem is often reported several times.</li>
+<li><b>Disconnected customers and warehouses.</b> Customers cannot check their parcel or raise a complaint without phoning, and complaints do not reach the warehouse that actually shipped the parcel.</li>
+</ol>
+<p>The problem addressed by this project is therefore to design and implement a multi-role desktop application, backed by a relational database, that tracks every truck in real time, predicts per-stop arrival times, detects operational problems automatically with rules whose reasons are visible to the user, and guides each problem through a recorded workflow to a resolution, while giving drivers, warehouses and customers their own focused views of the same data.</p>
+
+<h2 data-toc="1.3">1.3 Objectives of the Project</h2>
+<ol>
+<li>To build a <b>live control tower</b> in JavaFX that shows every trip on a map and in a list, updated in place by background jobs without freezing the screen.</li>
+<li>To <b>estimate an arrival time for every remaining stop</b> from the planned road time, the truck’s observed pace and the planned service time at each stop.</li>
+<li>To <b>detect problems automatically</b> with configurable, explainable rules (will be late, cutting it close, truck stuck, stuck at a stop, off route, GPS lost, breakdown, has not left on time) and to show the user exactly which rule fired and why.</li>
+<li>To manage every problem as an <b>incident with a lifecycle</b> (Open → Being handled → Closed, or Fixed itself), exactly one open incident per trip and problem type, with a timeline of every action.</li>
+<li>To <b>recommend and apply the fix</b>: for a breakdown, rank replacement trucks by distance, capacity, driver availability and licence validity, then move the remaining cargo and stops to the replacement in one transaction.</li>
+<li>To give each <b>role its own screens</b>: dispatchers, warehouse staff (limited to their own warehouse), drivers (limited to their own trip), and customers who track a parcel with its number and PIN code.</li>
+<li>To support <b>trip planning, shipment booking, fleet and workshop management</b>, and an <b>analytics</b> screen with charts and CSV export.</li>
+<li>To access the database through <b>JDBC and the DAO pattern</b> and keep the data <b>consistent under concurrency</b> using transactions, optimistic locking, <code>SELECT … FOR UPDATE</code> row locks and database constraints.</li>
+</ol>
+
+<h2 data-toc="1.4">1.4 Scope of the Project</h2>
+<p><b>In scope.</b> The system covers the operational day of a road distribution network: booking shipments at a warehouse, grouping them into trips with an ordered list of stops, assigning a vehicle and a driver, running the trip with live position tracking, detecting and resolving problems, recording proof of delivery or failed attempts, rebooking failed parcels, and reviewing performance afterwards. It includes customer tracking with notes and complaints, the warehouse desk, the driver screen and fleet maintenance (scheduled service and breakdown visits to the workshop).</p>
+<p><b>Launch region.</b> The first version is built for Punjab: six warehouses (Ludhiana, Jalandhar, Amritsar, Patiala, Bathinda and Mohali), real road routes between real towns, local PIN codes and a map grid covering the state. Working against a real network rather than synthetic geometry means the arrival times, detours and replacement-truck recommendations are exercised on actual distances and travel times. Everything region-specific sits in the seed data and in two small map constants (the grid’s corner and size); covering a new state means adding its warehouses and towns and moving the map area, while tracking, problem detection and incident handling stay unchanged.</p>
+<p><b>Demonstration mode.</b> The application runs as a self-contained demonstration: users pick a role on the sign-in screen, a simulation engine moves the trucks along real roads, and the simulated clock can be paused or sped up (1× to 120×). The clock is saved every 15 seconds, so when the application is closed and opened again the demo day carries on from where it stopped. A dispatcher can inject problems (slow down, stuck, detour, GPS lost, breakdown) into any simulated trip to watch detection and resolution happen live. One driver’s trip is left for the user to drive by hand from the driver screen.</p>
+<p><b>Out of scope.</b> Payment and invoicing, customer accounts, password sign-in (roles are picked on the demo sign-in screen), route optimisation across trips (stops within a trip are ordered by the planner, not by a solver), a multi-computer setup with a shared server, and integration with real GPS hardware are outside the scope of this project. Position fixes enter through one ingestion class, so a real device feed could replace the simulator without changes to monitoring.</p>
+</section>
+
+<!-- ============================================================ CHAPTER 2 -->
+<section class="chapter">
+<div class="chapter-head"><div class="num">CHAPTER 2</div><h1>System Design</h1></div>
+
+<h2 data-toc="2.1">2.1 System Architecture</h2>
+<p>Sadak is a layered desktop application. Everything runs in one Java process on the user’s computer: the JavaFX user interface, the business services, the background jobs that simulate and monitor the trucks, and the data access layer. The only separate process is the MySQL database server, which runs in a Docker container on the same machine and is reached over JDBC. Figure 2.1 shows the layers and the main flows between them.</p>
+<figure><img class="plain" src="../assets/diagrams/architecture.png" style="width:100%"><figcaption><b>Figure 2.1:</b> Layered system architecture</figcaption></figure>
+<ul>
+<li><b>Presentation layer (JavaFX).</b> <code>SadakApp</code> extends <code>javafx.application.Application</code> and owns the window. A <code>Shell</code> draws the top bar (menu, simulated clock, notifications, user) and swaps 20 screen classes in and out of a <code>BorderPane</code>. Screens are built from JavaFX layouts and controls and styled with one stylesheet, <code>theme.css</code>; the “Add a driver” form is defined in FXML. The map is a <code>WebView</code> that shows a Leaflet map with OpenStreetMap tiles; Java and the map talk through a small bridge object.</li>
+<li><b>Service layer.</b> Twelve plain Java service classes hold the business rules: trips, shipments, incidents, recommendations, customer help, fleet, routing, settings, notifications and the audit trail. Each user action runs off the JavaFX thread and inside a database transaction.</li>
+<li><b>Real-time engine.</b> A <code>ScheduledExecutorService</code> runs the background jobs: the <i>simulation engine</i> moves trucks every second, <i>location ingestion</i> keeps the latest fix per vehicle in memory and writes the history in batches every five seconds, and the <i>monitoring service</i> evaluates every live trip every four seconds and opens or closes incidents.</li>
+<li><b>Event bus.</b> Services publish events (trip evaluated, incident changed, notification) to an in-process bus. An event is delivered only after the database transaction that caused it commits, and screens receive it on the JavaFX thread through <code>Platform.runLater</code>.</li>
+<li><b>Data access layer (JDBC).</b> Twelve DAO classes, one per table group, run SQL through <code>PreparedStatement</code> and map each <code>ResultSet</code> row to a model object. A small <code>Db</code> class provides the connection pool and the transactions; <code>DataException</code> turns MySQL error codes into meaningful kinds.</li>
+<li><b>Database.</b> MySQL 8.4 with 23 tables created from <code>schema.sql</code> on the first start. The application starts Docker Desktop and the container by itself if they are not running.</li>
+<li><b>External services and local files.</b> Road geometry and planned durations come from an OSRM routing server over HTTP; if it is unreachable, a straight-line fallback with a road factor keeps the system working. Settings, the log file and a cache of fetched routes are kept in the user’s <code>.sadak</code> folder.</li>
+</ul>
+
+<h2 data-toc="2.2">2.2 Use Case Diagram</h2>
+<p>Figure 2.2 shows the actors and their use cases. Four human actors use the system; a fifth, timer-driven actor represents the scheduled jobs that detect problems, recompute arrival times and run the simulation. “Handle an incident” includes the incident that “Detect problems” opens, and “Answer and resolve a complaint” includes the complaint a customer files with “Report a problem”.</p>
+<figure><img class="plain" src="../assets/diagrams/usecase.png" style="width:78%"><figcaption><b>Figure 2.2:</b> Use case diagram</figcaption></figure>
+
+<h2 data-toc="2.3">2.3 Class Diagram</h2>
+<p>The design is split into the <b>domain model</b> (the classes that rows of the database are read into) and the <b>runtime services</b> that monitor live trips. Figure 2.3 shows the main model classes and their associations. A <code>Trip</code> owns its ordered <code>TripStop</code>s and refers to one <code>Vehicle</code>, one <code>Driver</code> and its <code>Warehouse</code>. A <code>Shipment</code> belongs to an origin warehouse and, once planned, to a trip and a stop. <code>Incident</code> and <code>Complaint</code> attach problems to trips and shipments. Model classes carry behaviour, not only data: <code>Trip.start</code>, <code>Shipment.transition</code>, <code>Incident.redetect</code> and <code>Complaint.take</code> check their own state rules before anything is written.</p>
+<p>Figure 2.4 shows the runtime side. <code>SimulationEngine</code> produces positions for <code>LocationIngestion</code>, which updates the in-memory <code>LiveFleet</code> of <code>LiveTrip</code>s. Every cycle, <code>MonitoringService</code> asks <code>EtaCalculator</code> for arrival times and <code>RiskEngine</code> for an immutable <code>RiskAssessment</code> record, then hands detected problems to <code>IncidentService</code>, which notifies dispatchers through <code>NotificationService</code>. The services read and write through the DAO classes.</p>
+<figure class="tall"><img class="plain" src="../assets/diagrams/class-domain.png" style="height:215mm"><figcaption><b>Figure 2.3:</b> Class diagram: domain model</figcaption></figure>
+<figure class="tall"><img class="plain" src="../assets/diagrams/class-services-rot.png" style="height:228mm"><figcaption><b>Figure 2.4:</b> Class diagram: monitoring services and data access</figcaption></figure>
+
+<h2 data-toc="2.4">2.4 Activity Diagram</h2>
+<p>Figure 2.5 shows the core activity of the system: the monitoring cycle that runs every four seconds for each trip on the road, and how a detected problem becomes an incident that a dispatcher resolves. Two properties are visible in the diagram. First, the light is decided by the <i>most serious</i> problem found, not by adding up points: any problem that needs action makes the trip red, while heads-up rules only make it yellow. Second, incidents are idempotent: a problem that is seen again updates the open incident instead of creating a duplicate, and an incident nobody picked up closes itself as “Fixed itself” when the condition clears.</p>
+<figure><img class="plain" src="../assets/diagrams/activity.png" style="height:178mm"><figcaption><b>Figure 2.5:</b> Activity diagram: monitoring cycle and incident handling</figcaption></figure>
+<p>A shipment moves through the states in Figure 2.6. Transitions are enforced in the <code>Shipment</code> class with an <code>EnumSet</code> of allowed next states per state, so an invalid move (for example, delivering a parcel that is not out for delivery) is refused with a business rule message.</p>
+<figure><img class="plain" src="../assets/diagrams/shipment-states.png" style="width:100%"><figcaption><b>Figure 2.6:</b> Shipment lifecycle (state diagram)</figcaption></figure>
+
+<h2 data-toc="2.5">2.5 Database Design / ER Diagram</h2>
+<p>The database has 23 tables in MySQL 8.4, all created from one script, <code>schema.sql</code>, when the application first starts on an empty database. Figure 2.7 shows the core entities and their relationships; supporting tables (status history, risk evaluations, SLA breach events, notifications, audit log, rule and setting tables, code sequences) are omitted for readability.</p>
+<figure><img class="plain" src="../assets/diagrams/er.png" style="width:72%"><figcaption><b>Figure 2.7:</b> Entity-relationship diagram (core tables)</figcaption></figure>
+<p>Integrity is enforced in the database, not only in Java code:</p>
+<ul>
+<li><b>Check constraints</b> on every status column (trip, stop, shipment, vehicle, incident, complaint, workshop kind) so no invalid state can be stored.</li>
+<li><b>“Only one at a time” rules as unique indexes.</b> MySQL has no partial indexes, so each rule uses a <i>stored generated column</i> that holds a value only while the rule applies (and <code>NULL</code> otherwise), with a <code>UNIQUE</code> index on it. Seven such columns encode the business rules: <code>ux_incident_open</code> allows only one open incident per trip and type, <code>ux_trips_live_vehicle</code> and <code>ux_trips_live_driver</code> stop a vehicle or a driver from being on two live trips at once, and others allow one open workshop visit per vehicle, one active route per trip and one open complaint per parcel (Listing 3.11).</li>
+<li><b>Optimistic locking</b> through a <code>version</code> column on trips, incidents and complaints, so two people changing the same record cannot silently overwrite each other (Listing 3.2).</li>
+<li><b>Readable codes from a sequence table.</b> Trip, incident, complaint and tracking numbers come from <code>code_sequences</code>, advanced atomically with <code>LAST_INSERT_ID(expr)</code> (Listing 3.6).</li>
+<li><b>Foreign keys and indexes</b> on every relationship and on the columns the screens filter by (status, warehouse, planned start, tracking number). Times are stored as <code>DATETIME(3)</code> in UTC.</li>
+</ul>
+<table>
+<tr><th style="width:26%">Table</th><th>Purpose</th></tr>
+<tr><td>warehouses</td><td>Depots with location, desk phone and desk opening hours</td></tr>
+<tr><td>vehicles, drivers</td><td>Fleet with capacity, home warehouse, status; drivers with licence expiry</td></tr>
+<tr><td>maintenance_records</td><td>Workshop visits (scheduled service or breakdown) with start and end time</td></tr>
+<tr><td>trips, trip_stops</td><td>Trips with status, light and risk score; ordered stops with planned and estimated arrival</td></tr>
+<tr><td>route_versions</td><td>Encoded road geometry per trip; a new active version after a detour or replacement</td></tr>
+<tr><td>shipments, delivery_proofs</td><td>Parcels with tracking number, PIN, deadline and status; recipient name on delivery</td></tr>
+<tr><td>vehicle_locations</td><td>Position history written in batches, pruned after the retention period</td></tr>
+<tr><td>incidents, incident_actions</td><td>Problems with type, status, owner and an action timeline</td></tr>
+<tr><td>complaints</td><td>Customer complaints routed to the shipment’s origin warehouse</td></tr>
+<tr><td>users</td><td>Demo accounts with their role (dispatcher, driver, warehouse) and, for a desk, its warehouse</td></tr>
+<tr><td>code_sequences</td><td>Next number for trip, incident, complaint and tracking codes</td></tr>
+</table>
+<p class="tcap">Table 2.1: Main tables</p>
+
+<h2 data-toc="2.6">2.6 Module Description</h2>
+<table>
+<tr><th style="width:24%">Module (package)</th><th>Responsibility</th></tr>
+<tr><td>model</td><td>The 22 domain classes and enums: trips, stops, route versions, shipments, vehicles, drivers, warehouses, incidents, complaints, workshop records, users and their statuses.</td></tr>
+<tr><td>dao</td><td>Twelve DAO classes, one per table group: the SQL for reading, inserting, updating and locking rows, and the analytics queries (<code>ReportDao</code>).</td></tr>
+<tr><td>db</td><td>JDBC plumbing: <code>Db</code> (connection pool, transactions, after-commit actions, retries), <code>Sql</code> (prepared statements, parameter binding, batches, sequences), <code>DataException</code>, <code>SchemaManager</code>, <code>AppConfig</code> (the settings file) and <code>DockerDatabase</code>.</td></tr>
+<tr><td>service</td><td>Business rules: planning and running trips, booking shipments, incidents and replacement recommendations, customer help and the desk workflow, fleet and workshop, routing with OSRM, settings, notifications, the audit trail, the signed-in session and the event bus.</td></tr>
+<tr><td>live</td><td>The real-time engine: simulation, location ingestion, the in-memory live fleet, ETA calculation, the rule-based risk engine and the monitoring cycle.</td></tr>
+<tr><td>core</td><td>Geometry (<code>GeoPoint</code>, <code>RouteLine</code>, <code>Polyline</code>, <code>GridReference</code>), the simulated clock, formatting and the two business exceptions.</td></tr>
+<tr><td>ui</td><td>The JavaFX shell, theme, fonts, icons, the map view, reusable builders and dialogs.</td></tr>
+<tr><td>ui.screens</td><td>The 20 screens: sign-in, control tower, trips, trip, incidents, incident, planning, shipments, shipment, booking, fleet, vehicle, driver detail, analytics, desk, desk shipments, complaints, complaint, driver screen and tracking.</td></tr>
+<tr><td>ui.fxml</td><td>The FXML controller for the “Add a driver” form.</td></tr>
+<tr><td>demo</td><td>Seed data, the demo history generator, automatic dispatching, the desk simulation, clock saving, demo accounts and demo reset.</td></tr>
+</table>
+<p class="tcap">Table 2.2: Modules and their responsibilities</p>
+<p>On top of these modules sit four kinds of screens: the <b>control tower</b> for dispatchers (live map, trip panel, incidents, trips, planning, shipments, fleet and analytics), the <b>warehouse desk</b> (departures, returns, parcels waiting, failed deliveries to rebook, complaints and notes for one warehouse), the <b>driver screen</b> (current trip, next stop with ETA, delivery, failed attempt, breakdown) and <b>parcel tracking</b> (status, arrival window, approximate truck area, note for the driver, call the desk, report a problem).</p>
+</section>
+
+<!-- ============================================================ CHAPTER 3 -->
+<section class="chapter">
+<div class="chapter-head"><div class="num">CHAPTER 3</div><h1>Implementation</h1></div>
+
+<h2 data-toc="3.1">3.1 Technologies and Tools Used</h2>
+<table>
+<tr><th style="width:28%">Category</th><th>Technology</th></tr>
+<tr><td>Language</td><td>Java 21 (records, switch expressions, text blocks, pattern matching)</td></tr>
+<tr><td>User interface</td><td>JavaFX 21: controls, layouts, <code>TableView</code>, <code>ListView</code>, charts, dialogs, FXML, CSS; <code>WebView</code> for the map</td></tr>
+<tr><td>Data access</td><td>JDBC (<code>java.sql</code>): <code>DriverManager</code>, <code>Connection</code>, <code>PreparedStatement</code>, <code>ResultSet</code>, manual transactions; MySQL Connector/J 8.4</td></tr>
+<tr><td>Database</td><td>MySQL 8.4, run in Docker (Docker Desktop)</td></tr>
+<tr><td>Concurrency</td><td><code>ScheduledExecutorService</code>, <code>java.util.concurrent</code> collections, <code>ThreadLocal</code>, <code>Platform.runLater</code></td></tr>
+<tr><td>Maps</td><td>Leaflet with OpenStreetMap tiles inside the <code>WebView</code>; Gson for passing data to the map as JSON</td></tr>
+<tr><td>Routing</td><td>OSRM (Open Source Routing Machine) HTTP API through <code>java.net.http.HttpClient</code></td></tr>
+<tr><td>Files and logging</td><td><code>java.util.Properties</code>, <code>java.nio.file</code>, object serialization, <code>BufferedWriter</code> / <code>PrintWriter</code>, <code>java.util.logging</code></td></tr>
+<tr><td>Build and test</td><td>Apache Maven (wrapper), JUnit 5</td></tr>
+<tr><td>Tools</td><td>Git and GitHub, VS Code, Docker Desktop, MySQL command-line client</td></tr>
+</table>
+<p class="tcap">Table 3.1: Technologies and tools</p>
+
+<h2 data-toc="3.2">3.2 Project Structure / Package Structure</h2>
+<p>The project is a standard Maven project. Java code is organised by layer under the base package <code>com.sadak.desktop</code>. The source contains 114 Java files (about 15,900 lines), 6 test classes, one SQL schema, one FXML file, one stylesheet and the map page with its scripts.</p>
+<pre>sadak/
+├── pom.xml                   JavaFX, MySQL Connector/J, Gson, JUnit 5
+├── packaging/build-app.ps1   builds the app folder and the Desktop shortcut
+├── src/main/java/com/sadak/desktop/
+│   ├── SadakApp.java         JavaFX Application: init, start, stop
+│   ├── Launcher.java         main class of the jar
+│   ├── AppContext.java       creates the DAOs and services, starts the jobs
+│   ├── core/       GeoPoint, RouteLine, Polyline, GridReference, SimClock, exceptions
+│   ├── model/      Trip, TripStop, Shipment, Vehicle, Driver, Incident, Complaint, enums …
+│   ├── db/         Db (pool, transactions), Sql, DataException, SchemaManager, AppConfig
+│   ├── dao/        TripDao, ShipmentDao, IncidentDao, VehicleDao, ReportDao … (12)
+│   ├── service/    TripService, IncidentService, RecommendationService, Events …
+│   ├── live/       SimulationEngine, LocationIngestion, LiveFleet, EtaCalculator,
+│   │               RiskEngine, MonitoringService
+│   ├── demo/       DemoSeeder, HistoryGenerator, DemoOperations, DemoDesk, ClockKeeper
+│   └── ui/         Shell, Theme, Ui, MapView, Dialogs
+│       ├── screens/   TowerScreen, TripScreen, IncidentScreen, AnalyticsScreen … (20)
+│       └── fxml/      AddDriverController
+├── src/main/resources/com/sadak/desktop/
+│   ├── sadak.properties      default settings
+│   ├── db/schema.sql         23 tables, seed rules and settings
+│   ├── ui/theme.css, ui/fxml/AddDriver.fxml, icons.svg, fonts/
+│   └── map/                  map.html, sheetmap.js, bridge.js, map.css
+└── src/test/java/com/sadak/desktop/   unit tests and the JDBC test</pre>
+<p class="code-cap">Listing 3.1: Project and package structure</p>
+
+<h2 data-toc="3.3">3.3 Description of Classes and Interfaces</h2>
+<p>The code uses five kinds of types, each for a clear purpose.</p>
+<p><b>Model classes</b> hold one row of a table each, plus the methods that change their state. A change goes through a method that checks the rule first, so a model object is never put into an invalid state by a screen.</p>
+<table>
+<tr><th style="width:24%">Class</th><th>Description</th></tr>
+<tr><td>Trip</td><td>A truck run from a warehouse: status, planned start, vehicle, driver, ordered stops, light and risk score. <code>start()</code>, <code>complete()</code>, <code>cancel()</code>, <code>applyRisk()</code>, <code>nextOpenStop()</code>. Versioned for optimistic locking.</td></tr>
+<tr><td>TripStop</td><td>One stop on a trip (delivery or cargo transfer) with planned arrival, ETA, service minutes and status; <code>arrive()</code>, <code>finish()</code>.</td></tr>
+<tr><td>Shipment</td><td>A parcel with tracking number, destination PIN, deadline and status; <code>transition()</code>, <code>markDelivered()</code>, <code>markFailed()</code>, <code>leaveNote()</code>.</td></tr>
+<tr><td>Vehicle / Driver / Warehouse</td><td>Fleet resources: capacity and status; licence expiry with <code>licenseValidOn()</code>; desk hours with <code>deskOpenAt()</code>.</td></tr>
+<tr><td>Incident</td><td>A detected problem with type, status, owner and detection count; <code>redetect()</code>, <code>acknowledge()</code>, <code>resolve()</code>.</td></tr>
+<tr><td>Complaint</td><td>A customer complaint with category, call-back phone and reply; <code>take()</code>, <code>sendToDispatch()</code>, <code>resolve()</code>.</td></tr>
+<tr><td>MaintenanceRecord</td><td>A workshop visit of kind <code>SCHEDULED</code> or <code>BREAKDOWN</code>.</td></tr>
+</table>
+<p class="tcap">Table 3.2: Main model classes</p>
+<p><b>DAO classes</b> contain all the SQL. Each has a static <code>map(ResultSet)</code> method that turns a row into a model object, and methods such as <code>find</code>, <code>lock</code> (<code>SELECT … FOR UPDATE</code>), <code>insert</code> and <code>update</code> (Listing 3.2). There are twelve: <code>TripDao</code>, <code>ShipmentDao</code>, <code>IncidentDao</code>, <code>VehicleDao</code>, <code>DriverDao</code>, <code>WarehouseDao</code>, <code>ComplaintDao</code>, <code>MaintenanceDao</code>, <code>SettingsDao</code>, <code>LogDao</code>, <code>UserDao</code> and <code>ReportDao</code>.</p>
+<pre>{{snip:dao}}</pre>
+<p class="code-cap">Listing 3.2: A row lock in VehicleDao and the version check in TripDao.update</p>
+<p><b>Services</b> coordinate model objects and DAOs inside a transaction: <code>TripService</code>, <code>ShipmentService</code>, <code>IncidentService</code>, <code>RecommendationService</code>, <code>CustomerHelpService</code>, <code>FleetService</code>, <code>RoutingService</code>, <code>SettingsService</code> and <code>NotificationService</code>, plus the runtime classes <code>SimulationEngine</code>, <code>LocationIngestion</code>, <code>MonitoringService</code>, <code>EtaCalculator</code> and <code>RiskEngine</code>.</p>
+<p><b>Interfaces.</b> <code>Db.Work&lt;T&gt;</code> and <code>Db.VoidWork</code> are functional interfaces for “the work inside a transaction”, and <code>Sql.RowMapper&lt;T&gt;</code> maps a <code>ResultSet</code> row to an object; all three are implemented with lambdas and method references such as <code>TripDao::map</code>. Screens extend the abstract class <code>Screen</code>, which defines <code>build()</code> and <code>navKey()</code> and cleans up event subscriptions when the screen is left.</p>
+<p><b>Records and enums.</b> Immutable data is modelled with Java records, for example <code>GeoPoint(lat, lng)</code>, <code>RiskAssessment(score, band, contributions, …)</code>, <code>EtaCalculator.TripEta(byStop, pace, unknown)</code>, <code>TripSummary</code>, <code>IncidentService.Detection</code>, <code>ShipmentService.NewShipment</code> and the events (<code>TripsEvaluated</code>, <code>IncidentChanged</code> …). Fixed sets of values are enums with behaviour and labels: <code>TripStatus</code>, <code>StopStatus</code>, <code>ShipmentStatus</code>, <code>VehicleStatus</code>, <code>DriverStatus</code>, <code>IncidentType</code>, <code>IncidentStatus</code>, <code>RiskBand</code>, <code>ComplaintCategory</code>, <code>Role</code> and <code>SimulationEngine.Scenario</code>.</p>
+
+<h2 data-toc="3.4">3.4 Implementation of Major Modules</h2>
+<h3>3.4.1 Application start and background jobs</h3>
+<p><code>SadakApp</code> follows the JavaFX life cycle. <code>init()</code> sets up logging and loads the bundled fonts; <code>start(Stage)</code> shows a start-up screen with a progress bar while a background thread reads the settings, makes sure MySQL is running (starting Docker if needed), opens the connection pool, creates the tables on an empty database and builds the demo day; <code>stop()</code> saves the clock and the route cache and closes the connections. <code>AppContext</code> then starts eight scheduled jobs on a <code>ScheduledExecutorService</code>, each wrapped so one failure is logged and never stops the job (Listing 3.7).</p>
+<h3>3.4.2 Live tracking and the simulation engine</h3>
+<p>Each simulated truck follows the encoded road geometry of its active route version. On every tick the <code>SimulationEngine</code> advances the truck by its speed multiplied by the simulated time step, dwells at stops for their service time, and sends a position fix to <code>LocationIngestion</code>. Scenarios change this behaviour: <i>Slow down</i> cuts the speed, <i>Stuck</i> extends the stop, <i>Detour</i> offsets the truck from the road, <i>GPS lost</i> stops the fixes, and <i>Breakdown</i> stops the truck and reports it. Ingestion keeps the latest fix per vehicle in a <code>ConcurrentHashMap</code> for the screens, updates the <code>LiveTrip</code> (projected distance along the route, pace, last movement) and queues the fix in a <code>ConcurrentLinkedQueue</code>; every five seconds the queue is written to the database in one JDBC batch, so the database is never on the hot path of position updates (Listing 3.14).</p>
+<h3>3.4.3 Arrival time estimation</h3>
+<p><code>EtaCalculator</code> computes an arrival time for every remaining stop. It takes the planned road time between the truck’s position and the stop from the route, multiplies it by the trip’s <i>pace factor</i> (observed time over planned time for the last stretch of driving, so a truck stuck in traffic projects later arrivals for every stop after it), adds the remaining dwell at the current stop and the service time of every stop in between, and applies any manual adjustment a dispatcher has made (Listing 3.12).</p>
+<h3>3.4.4 Problem detection and the trip light</h3>
+<p><code>RiskEngine</code> evaluates the rules in Table 3.3 against the trip and its ETAs. Rules and thresholds are stored in the database, so they can be tuned without a code change. Each rule that holds produces a <i>contribution</i> with points and a human-readable detail (“5 parcels arrive within 15 min of the promised time”), which the trip panel shows under “What’s wrong”. Points are kept for ranking and history, but the light is decided by kind: any rule that needs action makes the trip <i>Needs action</i>; only heads-up rules make it <i>Watch</i> (Listing 3.9).</p>
+<table>
+<tr><th style="width:26%">Rule</th><th>Fires when</th><th style="width:16%">Light</th></tr>
+<tr><td>Will be late</td><td>A parcel’s ETA is after its promised time by more than the set minutes</td><td>Needs action</td></tr>
+<tr><td>Cutting it close</td><td>A parcel will arrive within 15 min of its promised time</td><td>Watch</td></tr>
+<tr><td>Truck stuck on the road</td><td>No movement for 8 min away from any stop</td><td>Needs action</td></tr>
+<tr><td>Truck stuck at a stop</td><td>At a stop 10 min longer than its service time</td><td>Needs action</td></tr>
+<tr><td>Off route</td><td>More than 500 m from the planned road</td><td>Needs action</td></tr>
+<tr><td>GPS lost</td><td>No position for more than 5 min</td><td>Needs action</td></tr>
+<tr><td>Late before</td><td>A parcel on board was already late or re-attempted</td><td>Watch</td></tr>
+<tr><td>Breakdown</td><td>The driver reported a breakdown</td><td>Needs action</td></tr>
+<tr><td>Hasn’t left yet</td><td>A planned trip is past its departure time and not started (action after 30 min)</td><td>Watch → Needs action</td></tr>
+</table>
+<p class="tcap">Table 3.3: Problem detection rules (default thresholds)</p>
+<h3>3.4.5 Incident management</h3>
+<p>When a rule that needs action holds, <code>MonitoringService</code> calls <code>IncidentService.detect()</code>. Each incident type has one main fix: <i>Will be late</i> → set a new time, <i>Truck stuck / Off route / GPS lost</i> → call the driver and record what they said, <i>Breakdown</i> → send a replacement truck. Detection is idempotent: the unique index <code>ux_incident_open</code> guarantees at most one open incident per trip and type, and the detect method retries in a new transaction if two threads race (Listings 3.10 and 3.11). A dispatcher presses “I’m on it” to take ownership; every step is written to the incident’s timeline. When the condition clears before anyone acts, the incident closes itself as “Fixed itself”.</p>
+<h3>3.4.6 Replacement recommendation</h3>
+<p>For a breakdown, <code>RecommendationService</code> ranks the vehicles that could take over. Candidates must be available, large enough for the weight still on board, and paired with a driver who is free and whose licence is valid; a driver from the same warehouse is preferred, and candidates are ranked by how soon they can reach the breakdown site from their latest live position. Vehicles that do not qualify are listed with the reason. Sending a replacement reassigns the trip in one transaction: the new vehicle and driver rows are locked with <code>SELECT … FOR UPDATE</code>, the assignment is recorded, a cargo-transfer stop is inserted at the breakdown site, a new route version is calculated through that site, and the incident is closed with the action in its timeline. The broken-down vehicle was already entered in the workshop log when the breakdown was reported, and returns to service when the workshop visit ends.</p>
+<h3>3.4.7 Keeping the screens live</h3>
+<p>Background jobs never touch JavaFX nodes. When monitoring finishes a cycle it publishes a <code>TripsEvaluated</code> event; incidents and notifications publish their own. A screen subscribes with <code>on(…)</code>, which merges bursts of the same event and hands the work to the JavaFX thread with <code>Platform.runLater</code> (Listing 3.15). The control tower then updates the map markers through the map bridge (Listing 3.16), and updates the trip list and the KPI strip in place: each row keeps its nodes and only changes the labels whose text changed, so the screen does not flicker. Loading data for a screen also runs on a worker thread (<code>Ui.load</code>), so the window never freezes while a query runs.</p>
+<h3>3.4.8 Roles and the warehouse scope</h3>
+<p>Each role reaches only its own screens: the <code>Shell</code> builds the menu from the signed-in user’s role, a warehouse account opens on its desk, and a driver account opens on the driver screen with only that driver’s trip. A warehouse account is bound to one warehouse, and every desk query and complaint action is filtered by that warehouse id, so a desk never shows another warehouse’s parcels or complaints. Parcel tracking requires both the tracking number and the destination PIN code, and gives the same message whichever one is wrong, so neither can be guessed separately (Figure 4.29). The <code>Session</code> class records who is acting; background jobs act as “system”, and every change is written to the audit log with that name.</p>
+<h3>3.4.9 Customer help and the warehouse desk</h3>
+<p>From the tracking screen a customer can leave a note for the driver (shown on the driver screen at that stop), call the desk during its opening hours, or report a problem with a category, a message and a call-back number. The complaint is routed to the shipment’s origin warehouse, where the desk can take it, reply (the reply appears on the customer’s tracking screen), send it to dispatch, and resolve it. Failed deliveries return to the desk to be rebooked onto a later trip.</p>
+<h3>3.4.10 Analytics and files</h3>
+<p>The analytics screen computes on-time delivery rate, average delay, SLA breaches, fleet utilisation, vehicle downtime, incident resolution time, route efficiency (actual against planned duration) and stop completion rate for any date range, filtered by warehouse, vehicle or driver. The figures are aggregate SQL queries in <code>ReportDao</code> (Listing 3.5) and are drawn with JavaFX <code>StackedBarChart</code>, <code>LineChart</code> and <code>BarChart</code>. The trip list can be exported as a CSV file chosen with a <code>FileChooser</code>. Three other files are kept in the user’s <code>.sadak</code> folder: the settings file (read and written with <code>Properties</code>), the log (<code>java.util.logging</code>), and a cache of fetched road routes saved with object serialization so that routes are not fetched again after a restart (Listing 3.18).</p>
+
+<h2 data-toc="3.5">3.5 Exception Handling</h2>
+<p>The application separates expected business refusals from real errors.</p>
+<ul>
+<li><b>Custom exceptions.</b> <code>BusinessException</code> (an unchecked exception) is thrown by model classes and services when a request breaks a rule, for example “The delivery deadline must be in the future”, “That vehicle is already on another live trip” or an invalid shipment transition. <code>NotFoundException</code> is thrown when a record does not exist.</li>
+<li><b>Database errors.</b> Every <code>SQLException</code> is caught in the data layer and wrapped in a <code>DataException</code> whose kind comes from the MySQL error code: 1062 duplicate key, 1213 deadlock, 1205 lock wait timeout, 3819 / 1451 / 1452 constraint, plus <i>optimistic lock</i> when an update finds that the row’s version has changed. Deadlocks and lock timeouts are retried automatically in a new transaction.</li>
+<li><b>Central handling on screen.</b> User actions run through <code>Ui.act</code>, which runs the work on a worker thread and catches what it throws. A <code>BusinessException</code> is shown as its message in a notice (“Could not do that”); a <code>DataException</code> is turned into a readable message, for example “Someone else changed this at the same time. Try again.”; anything else is logged with its stack trace (Listing 3.13).</li>
+<li><b>Transactions roll back.</b> If any exception escapes the work inside <code>Db.tx</code>, the connection is rolled back and the events it published are dropped, so the screens never show a change that was not saved (Listing 3.4).</li>
+<li><b>Validation.</b> Forms check their fields before calling a service (a number where a number is needed, a time in HH:mm), and the services check again; customer input such as the call-back phone number is validated in the service and shown above the form with the customer’s text kept.</li>
+<li><b>Resilience in background jobs.</b> The monitoring loop catches exceptions per trip, logs them and continues, so one bad trip cannot stop monitoring for the others (Listing 3.8). The routing client falls back to a straight-line estimate when OSRM times out, and a missing settings file is recreated from the defaults.</li>
+</ul>
+
+<h2 data-toc="3.6">3.6 Collection Framework Usage</h2>
+<p>The Java Collections Framework is used throughout, with each implementation chosen for a reason. Counts are lines of source code that use the type.</p>
+<table>
+<tr><th style="width:26%">Collection</th><th>Where and why</th></tr>
+<tr><td>ConcurrentHashMap (15)</td><td>State shared between the job threads and the JavaFX thread: latest fix per vehicle, latest trip summary, active conditions per trip, live trips in <code>LiveFleet</code>.</td></tr>
+<tr><td>ConcurrentLinkedQueue</td><td>Lock-free queue of position fixes between ingestion and the batched database writer.</td></tr>
+<tr><td>ArrayBlockingQueue</td><td>The JDBC connection pool: a connection is taken from the queue for a transaction and put back afterwards.</td></tr>
+<tr><td>CopyOnWriteArrayList</td><td>Event bus listeners: screens subscribe and unsubscribe while events are being delivered from other threads.</td></tr>
+<tr><td>ArrayDeque (6)</td><td>A sliding 20-minute window of pace samples per trip; the stack of open transactions per thread (inside a <code>ThreadLocal</code>); the screen history for the Back button.</td></tr>
+<tr><td>LinkedHashMap (20)</td><td>Ordered results: ETAs by stop in route order, report rows in column order; and an LRU cache of road routes (access order with <code>removeEldestEntry</code>).</td></tr>
+<tr><td>EnumSet (6)</td><td>The allowed next states of each shipment status.</td></tr>
+<tr><td>List / ArrayList</td><td>Stops, contributions, candidates, batches, table rows.</td></tr>
+<tr><td>HashMap, HashSet</td><td>Local lookups, for example the set of trips seen in a monitoring cycle.</td></tr>
+<tr><td>ObservableList (FXCollections)</td><td>The items of every <code>TableView</code>, <code>ListView</code> and <code>ComboBox</code>; the controls redraw when the list changes.</td></tr>
+<tr><td>Streams (105 uses)</td><td><code>filter</code>, <code>map</code>, <code>sorted</code>, <code>Collectors.groupingBy</code> and <code>toMap</code> for grouping parcels by stop, ranking candidates and building summaries.</td></tr>
+</table>
+<p class="tcap">Table 3.4: Collections used and why</p>
+
+<h2 data-toc="3.7">3.7 Database Connectivity</h2>
+<p>The application connects to MySQL with JDBC through MySQL Connector/J. Connection settings come from a properties file: the defaults are packed inside the application, and on the first start they are copied to <code>%USERPROFILE%\.sadak\sadak.properties</code>, where they can be changed without rebuilding (Listing 3.3).</p>
+<pre>{{snip:props}}</pre>
+<p class="code-cap">Listing 3.3: Settings file (sadak.properties)</p>
+<ul>
+<li><b>Connection pool.</b> <code>Db.init</code> opens twelve connections with <code>DriverManager.getConnection</code> and keeps them in an <code>ArrayBlockingQueue</code>. A connection is borrowed for one transaction and given back afterwards.</li>
+<li><b>Transactions.</b> <code>Db.tx(work)</code> joins the transaction already open on the current thread or starts one; <code>Db.newTx(work)</code> always starts its own. A transaction turns auto-commit off, runs the work, and commits, or rolls back on any exception; deadlocks and lock timeouts are retried. The open transaction of each thread is kept in a <code>ThreadLocal</code>, so DAO methods called inside the work use the same connection without passing it around (Listing 3.4).</li>
+<li><b>Statements.</b> All SQL uses <code>PreparedStatement</code> with <code>?</code> parameters, never string concatenation of values, so input cannot change a query. <code>Sql</code> binds each Java type the same way everywhere (an <code>Instant</code> becomes a UTC <code>DATETIME</code>, an enum its name), returns generated keys from inserts, and runs batches with <code>addBatch</code> / <code>executeBatch</code> (Listing 3.6).</li>
+<li><b>Locking.</b> Rows that must be changed by one user at a time are read with <code>SELECT … FOR UPDATE</code>; other updates use the <code>version</code> column (Listing 3.2).</li>
+<li><b>Schema.</b> <code>SchemaManager</code> runs <code>schema.sql</code> statement by statement on an empty database; “Reset the demo” drops and recreates the tables.</li>
+<li><b>Reports.</b> KPIs and analytics are aggregate queries using MySQL’s <code>SUM(condition)</code> and <code>TIMESTAMPDIFF</code>, read into maps of column name to value (Listing 3.5).</li>
+</ul>
+<pre>{{snip:tx}}</pre>
+<p class="code-cap">Listing 3.4: A transaction on one pooled connection, with rollback, retries and after-commit actions (Db)</p>
+<pre>{{snip:kpi}}</pre>
+<p class="code-cap">Listing 3.5: Delivery KPIs in one SQL query (ReportDao)</p>
+<pre>{{snip:seq}}</pre>
+<p class="code-cap">Listing 3.6: An atomic code sequence and the parameter binding of every statement (Sql)</p>
+
+<h2 data-toc="3.8">3.8 Important Code Snippets</h2>
+<pre>{{snip:jobs}}</pre>
+<p class="code-cap">Listing 3.7: The background jobs (AppContext)</p>
+<pre>{{snip:cycle}}</pre>
+<p class="code-cap">Listing 3.8: The monitoring cycle (MonitoringService)</p>
+<pre>{{snip:light}}</pre>
+<p class="code-cap">Listing 3.9: The trip light is the most serious problem that holds (RiskEngine)</p>
+<pre>{{snip:detect}}</pre>
+<p class="code-cap">Listing 3.10: Idempotent incident detection with retry (IncidentService)</p>
+<pre>{{snip:index}}</pre>
+<p class="code-cap">Listing 3.11: One open incident per trip and type, as a generated column with a unique index (schema.sql)</p>
+<pre>{{snip:eta}}</pre>
+<p class="code-cap">Listing 3.12: Arrival time for each remaining stop (EtaCalculator)</p>
+<pre>{{snip:errors}}</pre>
+<p class="code-cap">Listing 3.13: Running a user action off the JavaFX thread and turning exceptions into messages (Ui)</p>
+<pre>{{snip:flush}}</pre>
+<p class="code-cap">Listing 3.14: Batched position writes from a lock-free queue (LocationIngestion)</p>
+<pre>{{snip:events}}</pre>
+<p class="code-cap">Listing 3.15: Events are delivered after commit and reach screens on the JavaFX thread (Events, Screen)</p>
+<pre>{{snip:bridge}}</pre>
+<p class="code-cap">Listing 3.16: Java and the Leaflet map in the WebView call each other (MapView)</p>
+<pre>{{snip:fxml}}</pre>
+<p class="code-cap">Listing 3.17: The “Add a driver” form in FXML and its controller (AddDriver.fxml, AddDriverController)</p>
+<pre>{{snip:files}}</pre>
+<p class="code-cap">Listing 3.18: Saving the route cache with serialization (RoutingService) and exporting CSV (AnalyticsScreen)</p>
+
+<h2 data-toc="3.9">3.9 Testing</h2>
+<p>The project has 28 automated tests in six JUnit 5 test classes, run with <code>mvnw test</code>; all pass. Five classes test the pure logic without a database. <code>JdbcIT</code> tests the data layer against a real MySQL server: it creates its own database <code>sadak_test</code> (so the demo data is never touched), builds the schema from <code>schema.sql</code> and checks the rules the database enforces. It is skipped when MySQL is not running.</p>
+<table>
+<tr><th style="width:30%">Test class</th><th style="width:10%">Tests</th><th>What it checks</th></tr>
+<tr><td>GeometryTest</td><td>6</td><td>Haversine distance, moving a point by distance and bearing, polyline encoding and decoding, projecting a position onto a route (also on roads that double back), grid references</td></tr>
+<tr><td>EtaCalculatorTest</td><td>5</td><td>ETA from drive and service time, dispatcher adjustment, a slower pace stretching the remaining drive, time left at the current stop, a broken-down truck having no ETA</td></tr>
+<tr><td>SimClockTest</td><td>4</td><td>A restored clock carries on from the saved time, the speed limits, pause and advance, a running clock moving at its speed</td></tr>
+<tr><td>ShipmentStatusTest</td><td>3</td><td>A parcel’s normal life, delivering a parcel that is not out for delivery refused with the parcel unchanged, failed parcels going back to be rebooked</td></tr>
+<tr><td>DataExceptionTest</td><td>4</td><td>MySQL error codes mapped to duplicate key, deadlock, lock timeout and constraint; which kinds are retried; the lost-update error</td></tr>
+<tr><td>JdbcIT</td><td>6</td><td>A second open incident for a trip refused by the unique index, a vehicle on two live trips refused, an unknown status refused by a check constraint, a failed transaction leaving no row and no event, a lost update refused by the version column, 8 threads drawing 200 different numbers from a code sequence</td></tr>
+</table>
+<p class="tcap">Table 3.5: Automated tests</p>
+<p>The screens were also checked end to end with a tour mode built into the application. Started with <code>-Dsadak.tour=&lt;folder&gt;</code>, the application signs in as each role, opens every screen, runs the main workflows (a breakdown and its replacement, booking a parcel, tracking, a customer complaint reaching the desk, refused input) and saves a screenshot of each step. The screenshots in Chapter 4 were produced this way.</p>
+
+<h2 data-toc="3.10">3.10 Installation and Packaging</h2>
+<p>Sadak runs on the user’s own computer. It needs Java 21 and Docker Desktop; everything else is set up by the project.</p>
+<table>
+<tr><th style="width:28%">Component</th><th>Choice</th></tr>
+<tr><td>Database</td><td>MySQL 8.4 in a Docker container named <code>sadak-mysql</code>, with a named volume so the data survives restarts and the restart policy <code>unless-stopped</code>; it listens on port 3306 of the local machine</td></tr>
+<tr><td>Starting the database</td><td>When the database does not answer, the application starts Docker Desktop if needed and then the container (<code>DockerDatabase</code>), showing the progress on the start-up screen</td></tr>
+<tr><td>First start</td><td>The 23 tables are created from <code>schema.sql</code> and a demo day with eight weeks of history is generated (about 20 seconds)</td></tr>
+<tr><td>Build</td><td>The Maven wrapper builds the application jar and copies its libraries (JavaFX, MySQL Connector/J, Gson) into a <code>lib</code> folder; the jar’s manifest names the main class and the class path</td></tr>
+<tr><td>Opening the app</td><td><code>packaging\build-app.ps1</code> copies the build to <code>dist\Sadak</code> and creates a <b>Sadak</b> shortcut with the Sadak icon on the Desktop; the shortcut runs the jar with the JDK’s <code>javaw.exe</code>, so no console window opens</td></tr>
+<tr><td>User files</td><td><code>%USERPROFILE%\.sadak</code>: <code>sadak.properties</code> (settings), <code>sadak.log.0</code> (log) and <code>routes.cache</code> (serialized road routes); the demo clock is saved in the database</td></tr>
+</table>
+<p class="tcap">Table 3.6: Installation and packaging</p>
+<p>The container is created once with:</p>
+<pre>docker run -d --name sadak-mysql --restart unless-stopped -p 3306:3306 ^
+  -e MYSQL_ROOT_PASSWORD=sadak-root-local -e MYSQL_DATABASE=sadak ^
+  -e MYSQL_USER=sadak -e MYSQL_PASSWORD=sadak-local ^
+  -v sadak-mysql-data:/var/lib/mysql mysql:8.4</pre>
+<p class="code-cap">Listing 3.19: Creating the database container</p>
+<p><b>Trying the application.</b> Double-click <b>Sadak</b> on the Desktop. On the sign-in screen choose <b>Try the demo</b> and pick a role: <b>Dispatcher</b> for the control tower, any <b>Warehouse</b> for its desk, or any <b>Driver</b> for the driver screen (Gurpreet Singh’s trip waits for the user at every stop). The <b>Track a parcel</b> tab is the customer view. As a dispatcher, select a trip on the control tower and use <b>Simulate a problem</b> to see detection and the incident workflow live. <b>Reset the demo</b> on the sign-in screen starts a fresh day. The source code is at <a href="https://github.com/rabeeh18/sadak-desktop">github.com/rabeeh18/sadak-desktop</a>.</p>
+</section>
+
+<!-- ============================================================ CHAPTER 4 -->
+<section class="chapter">
+<div class="chapter-head"><div class="num">CHAPTER 4</div><h1>Results and Screenshots</h1></div>
+<p>All screenshots in this chapter are taken from the running application with the demo data set and the simulated clock running, in a 1440 × 900 window. Long screens are shown at their full height.</p>
+
+<h2 data-toc="4.1">4.1 Main Application Screen</h2>
+<p>The main screen is the <b>control tower</b> (Figure 4.1). The KPI strip shows trips on the road, deliveries today with the on-time rate, parcels running late or close, open incidents, idle and off-road vehicles, and the average delay. The map shows every truck as an arrow coloured by its light, with planned routes, travelled paths and warehouses over a lettered grid so dispatchers can refer to locations by square. The side panel lists trips sorted by urgency, with the light, the reason, minutes against plan, stops done and condition. The top bar carries the simulated clock with speed and pause controls, notifications and the signed-in user. Everything on this screen updates in place while the background jobs run.</p>
+<figure><img src="../shots/c/04-tower.jpg" style="width:100%"><figcaption><b>Figure 4.1:</b> Control tower: live map, KPIs and trip list</figcaption></figure>
+<p>Users enter the application through the sign-in screen (Figure 4.2), which offers each role: the dispatcher, any of the six warehouse desks, or any driver, plus parcel tracking. A link resets the demonstration to a fresh day.</p>
+<div class="pair keep">
+<div><figure><img src="../shots/c/01-signin.jpg"><figcaption><b>Figure 4.2:</b> Sign-in: choose a role</figcaption></figure></div>
+<div><figure><img src="../shots/c/03-signin-warehouses.jpg"><figcaption><b>Figure 4.3:</b> Picking a warehouse desk</figcaption></figure></div>
+<div><figure><img src="../shots/c/02-signin-drivers.jpg"><figcaption><b>Figure 4.4:</b> Picking a driver</figcaption></figure></div>
+</div>
+
+<h2 data-toc="4.2">4.2 Functional Screenshots</h2>
+<h3>Trip panel</h3>
+<p>Selecting a trip opens its panel: stops done, next stop with ETA, minutes against plan and pace, “What’s wrong”, the simulation controls and every stop with planned and actual times. The map zooms to the trip’s route.</p>
+<figure><img src="../shots/c/05-tower-trip.jpg" style="width:100%"><figcaption><b>Figure 4.5:</b> Trip panel for a trip that is on track</figcaption></figure>
+<h3>Notifications</h3>
+<p>The bell opens the notifications as a <code>ListView</code> with a custom cell: customer complaints, complaints sent to dispatch, and incidents that open or get worse. The red badge counts the unread ones.</p>
+<figure><img src="../shots/c/27-notifications.jpg" style="width:100%"><figcaption><b>Figure 4.6:</b> Notifications list under the bell</figcaption></figure>
+<h3>Incident board</h3>
+<p>Open incidents, those being handled and those closed today, each with its main fix as a button.</p>
+<figure><img src="../shots/c/07-incidents.jpg" style="width:100%"><figcaption><b>Figure 4.7:</b> Incident board</figcaption></figure>
+<h3>Trips and trip detail</h3>
+<figure><img src="../shots/c/10-trips.jpg" style="width:100%"><figcaption><b>Figure 4.8:</b> Trips list (TableView) with filters, light and progress</figcaption></figure>
+<figure><img src="../shots/c/11-trip-detail.jpg" style="width:86%"><figcaption><b>Figure 4.9:</b> Trip detail: route, stops with planned, estimated and actual times, reassignment, route versions and history</figcaption></figure>
+<h3>Planning a trip</h3>
+<p>The planner lists the parcels waiting at a warehouse; the dispatcher selects them, picks a vehicle and a driver, and the system checks the load against capacity and the driver’s availability and licence before fetching the road route.</p>
+<figure><img src="../shots/c/12-planning.jpg" style="width:100%"><figcaption><b>Figure 4.10:</b> Planning a trip</figcaption></figure>
+<h3>Shipments</h3>
+<figure><img src="../shots/c/13-shipments.jpg" style="width:100%"><figcaption><b>Figure 4.11:</b> Shipments with search and status filters</figcaption></figure>
+<h3>Fleet</h3>
+<figure><img src="../shots/c/15-vehicles.jpg" style="width:100%"><figcaption><b>Figure 4.12:</b> Vehicles with status, base, last known square and live feed, and the form to register a vehicle</figcaption></figure>
+<figure><img src="../shots/c/16-vehicle-detail.jpg" style="width:86%"><figcaption><b>Figure 4.13:</b> Vehicle detail: trips, downtime, workshop log and taking a vehicle off the road</figcaption></figure>
+<figure><img src="../shots/c/17-workshop.jpg" style="width:100%"><figcaption><b>Figure 4.14:</b> Workshop log: scheduled services and breakdowns</figcaption></figure>
+<figure><img src="../shots/c/19-drivers.jpg" style="width:100%"><figcaption><b>Figure 4.15:</b> Drivers with status and licence validity (expired licences highlighted); the “Add a driver” form on the right is loaded from FXML</figcaption></figure>
+<h3>Analytics</h3>
+<figure><img src="../shots/c/18-analytics.jpg" style="width:80%"><figcaption><b>Figure 4.16:</b> Analytics: eight KPIs, deliveries per day, on-time rate and delay, slow towns, warehouses, drivers and failure reasons, drawn with JavaFX charts</figcaption></figure>
+<h3>Driver screen</h3>
+<div class="pair keep">
+<div style="flex:0 0 62mm"><figure><img src="../shots/c/26-driver.jpg"><figcaption><b>Figure 4.17:</b> Driver screen on the way to the first stop</figcaption></figure></div>
+<div style="flex:1;text-align:left"><p style="margin-top:6mm">The driver sees the trip, the next stop with its ETA, due time and grid square, the parcel and recipient, and records the arrival and the delivery with the name of the person who received it, or a failed attempt with a reason. The list of all stops and the breakdown report sit below. Before the trip starts the screen shows a single <i>Start trip</i> button; pressing it starts the trip in the database and puts the truck on the map.</p></div>
+</div>
+
+<h2 data-toc="4.3">4.3 Input and Output Demonstrations</h2>
+<h3>4.3.1 A breakdown, detected and resolved</h3>
+<p><b>Input:</b> on the on-track trip TR-1494 (Figure 4.5), the dispatcher presses <i>Breakdown</i> under “Simulate a problem”. <b>Output:</b> within one monitoring cycle the trip turns red, “What’s wrong” shows the breakdown, and an incident card offers the main fix (Figure 4.18).</p>
+<figure><img src="../shots/c/06-tower-breakdown.jpg" style="width:100%"><figcaption><b>Figure 4.18:</b> Output: the trip needs action and a breakdown incident is open</figcaption></figure>
+<p>The incident screen (Figure 4.19) recommends replacement trucks, best match first, with the reasons: distance and time to reach the site, capacity against the weight still on board, driver availability and licence.</p>
+<figure><img src="../shots/c/08-incident-detail.jpg" style="width:100%"><figcaption><b>Figure 4.19:</b> Breakdown incident with ranked replacement trucks</figcaption></figure>
+<p><b>Input:</b> the dispatcher presses “I’m on it”, then <i>Send PB 10 GX 1198</i>. <b>Output:</b> the replacement is assigned, the trip continues with the new truck, and the incident closes with the full timeline (Figure 4.20).</p>
+<figure><img src="../shots/c/09-incident-fixed.jpg" style="width:100%"><figcaption><b>Figure 4.20:</b> Output: replacement sent and incident closed</figcaption></figure>
+
+<h3>4.3.2 Booking a shipment</h3>
+<p><b>Input:</b> the booking form with recipient, drop point (picked on the map or typed), PIN code, weight and deadline (Figure 4.21). <b>Output:</b> the shipment is created with a new tracking number and waits for planning (Figure 4.22).</p>
+<figure><img src="../shots/c/14-shipment-new.jpg" style="width:100%"><figcaption><b>Figure 4.21:</b> Input: booking a shipment</figcaption></figure>
+<figure><img src="../shots/c/28-booked.jpg" style="width:100%"><figcaption><b>Figure 4.22:</b> Output: shipment booked with tracking number FL4116835</figcaption></figure>
+
+<h3>4.3.3 Tracking a parcel</h3>
+<p><b>Input:</b> a tracking number and the delivery PIN code (Figure 4.23). <b>Output:</b> the status, the arrival estimate, progress steps and an approximate map area for the truck (Figure 4.24). The exact truck position and other customers’ stops are not shown.</p>
+<figure><img src="../shots/c/20-track-form.jpg" style="width:52%"><figcaption><b>Figure 4.23:</b> Input: tracking number and PIN code</figcaption></figure>
+<figure><img src="../shots/c/21-track-result.jpg" style="width:100%"><figcaption><b>Figure 4.24:</b> Output: parcel out for delivery with arrival estimate</figcaption></figure>
+
+<h3>4.3.4 A customer complaint reaching the warehouse desk</h3>
+<p><b>Input:</b> on the tracking screen the customer chooses “Report a problem”, picks “Running late”, writes a message and a call-back number (Figure 4.25). <b>Output:</b> the complaint is received with a reference (Figure 4.26) and appears on the desk of the warehouse that shipped the parcel (Figures 4.27 and 4.28), where staff can take it, reply to the customer, send it to dispatch or resolve it.</p>
+<figure><img src="../shots/c/22-track-help.jpg" style="width:100%"><figcaption><b>Figure 4.25:</b> Input: reporting a problem</figcaption></figure>
+<figure><img src="../shots/c/23-complaint-sent.jpg" style="width:100%"><figcaption><b>Figure 4.26:</b> Output: complaint SR-0002 received</figcaption></figure>
+<figure><img src="../shots/c/24-desk.jpg" style="width:92%"><figcaption><b>Figure 4.27:</b> Warehouse desk (Ludhiana DC) with the new complaint</figcaption></figure>
+<figure><img src="../shots/c/25-complaint.jpg" style="width:100%"><figcaption><b>Figure 4.28:</b> Complaint detail on the desk</figcaption></figure>
+
+<h2 data-toc="4.4">4.4 Error Handling Demonstrations</h2>
+<h3>Wrong PIN code</h3>
+<p>A tracking lookup with a wrong PIN shows one message for both a wrong number and a wrong PIN, so neither can be probed on its own (Figure 4.29).</p>
+<figure><img src="../shots/c/30-err-wrong-pin.jpg" style="width:80%"><figcaption><b>Figure 4.29:</b> Tracking with a wrong PIN code</figcaption></figure>
+<h3>Invalid input</h3>
+<p>A complaint with an invalid call-back number is refused by <code>CustomerHelpService</code> with a <code>BusinessException</code>; the message is shown above the form, which stays open for the customer to correct (Figure 4.30).</p>
+<figure><img src="../shots/c/31-err-phone.jpg" style="width:100%"><figcaption><b>Figure 4.30:</b> Invalid phone number on a complaint</figcaption></figure>
+<h3>Refused business rule</h3>
+<p>Booking a shipment with a deadline in the past makes <code>ShipmentService.create</code> throw a <code>BusinessException</code> before anything is written; <code>Ui.load</code> catches it and shows the reason in a notice at the bottom right, and the form keeps what was typed (Figure 4.31).</p>
+<figure><img src="../shots/c/34-err-rule.jpg" style="width:100%"><figcaption><b>Figure 4.31:</b> Business rule refused: the delivery deadline must be in the future</figcaption></figure>
+<h3>Database conflicts</h3>
+<p>Conflicts that only the database can see are handled the same way. If two people change the same trip, the second update finds a new <code>version</code> and the user is told “Someone else changed this at the same time. Try again.” A second open incident for the same problem, or a vehicle put on two live trips, is refused by a unique index and reported as a <code>DataException</code> of kind duplicate key; incident detection uses this to update the open incident instead. These cases are covered by <code>JdbcIT</code> (Table 3.5).</p>
+</section>
+
+<!-- ============================================================ REFERENCES -->
+<section class="chapter">
+<div class="chapter-head"><h1 data-toc="ref">References</h1></div>
+<ol class="refs">
+<li>Oracle, <i>Java Platform, Standard Edition 21 API Specification</i>. https://docs.oracle.com/en/java/javase/21/docs/api/</li>
+<li>J. Bloch, <i>Effective Java</i>, 3rd ed. Addison-Wesley, 2018.</li>
+<li>Oracle, <i>JDBC Database Access</i> (The Java Tutorials). https://docs.oracle.com/javase/tutorial/jdbc/</li>
+<li>OpenJFX, <i>JavaFX 21 API Documentation</i>. https://openjfx.io/javadoc/21/</li>
+<li>OpenJFX, <i>Introduction to FXML</i>. https://openjfx.io/javadoc/21/javafx.fxml/javafx/fxml/doc-files/introduction_to_fxml.html</li>
+<li>OpenJFX, <i>JavaFX CSS Reference Guide</i>. https://openjfx.io/javadoc/21/javafx.graphics/javafx/scene/doc-files/cssref.html</li>
+<li>Oracle, <i>MySQL 8.4 Reference Manual</i>. https://dev.mysql.com/doc/refman/8.4/en/</li>
+<li>Oracle, <i>MySQL Connector/J 8.4 Developer Guide</i>. https://dev.mysql.com/doc/connector-j/en/</li>
+<li>B. Goetz et al., <i>Java Concurrency in Practice</i>. Addison-Wesley, 2006.</li>
+<li>Docker Inc., <i>Docker Documentation</i>. https://docs.docker.com/</li>
+<li>JUnit Team, <i>JUnit 5 User Guide</i>. https://junit.org/junit5/docs/current/user-guide/</li>
+<li>Leaflet, <i>Leaflet API Reference</i>. https://leafletjs.com/reference.html</li>
+<li>Project OSRM, <i>OSRM HTTP API Documentation</i>. https://project-osrm.org/docs/v5.24.0/api/</li>
+<li>OpenStreetMap contributors, <i>OpenStreetMap</i> (map data under the ODbL). https://www.openstreetmap.org/copyright</li>
+<li>M. Fowler, <i>Patterns of Enterprise Application Architecture</i>. Addison-Wesley, 2002.</li>
+</ol>
+</section>
+</body></html>

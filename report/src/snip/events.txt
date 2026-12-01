@@ -1,0 +1,16 @@
+    public static void publish(Object event) {
+        Db.afterCommit(() -> deliver(event));
+    }
+
+    /** Reacts to a background event on the JavaFX thread; bursts of the same event are merged into one. */
+    protected <E> void on(Class<E> type, Consumer<E> action) {
+        AtomicBoolean pending = new AtomicBoolean();
+        cleanups.add(Events.on(type, e -> {
+            if (pending.compareAndSet(false, true)) {
+                Platform.runLater(() -> {
+                    pending.set(false);
+                    action.accept(e);
+                });
+            }
+        }));
+    }

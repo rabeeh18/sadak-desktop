@@ -102,7 +102,7 @@ public class RoutingService {
         HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/route/v1/driving/" + coordinates
                 + "?overview=full&geometries=polyline&steps=false"))
             .timeout(timeout)
-            .header("User-Agent", "sadak-desktop/1.0")
+            .header("User-Agent", "sadak/1.0")
             .GET().build();
         HttpResponse<String> response;
         try {

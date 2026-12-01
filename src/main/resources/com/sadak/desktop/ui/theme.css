@@ -1,4 +1,4 @@
-/* Sadak desktop: the web edition's "Toposheet" look in JavaFX CSS.
+/* Sadak: the "Toposheet" look in JavaFX CSS.
    Survey-sheet paper, black ink rules, contour-brown grid references, road-red alarms. */
 
 .root {
@@ -53,7 +53,7 @@
 .h3 { -fx-font-size: 14px; -fx-font-weight: bold; }
 
 /* ---------------------------------------------------------------- top bar */
-/* paper with the web edition's 3px double rule along the bottom: two 1px lines, 1px apart */
+/* paper with a 3px double rule along the bottom: two 1px lines, 1px apart */
 .topbar {
     -fx-background-color: -paper;
     -fx-border-color: transparent transparent -rule transparent, transparent transparent -rule transparent;

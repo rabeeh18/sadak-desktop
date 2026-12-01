@@ -1,0 +1,16 @@
+            Path tmp = CACHE_FILE.resolveSibling("routes.cache.tmp");
+            try (ObjectOutputStream out = new ObjectOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))) {
+                out.writeObject(copy);
+            }
+            Files.move(tmp, CACHE_FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+
+            try (BufferedWriter buffered = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8);
+                 PrintWriter out = new PrintWriter(buffered)) {
+                out.println("code,warehouse,vehicle,driver,status,planned_start,actual_start,actual_end,planned_min,actual_min,stops,delivered,failed,late,incidents,risk_score");
+                for (Map<String, Object> r : rows) {
+                    List<String> cells = new ArrayList<>();
+                    for (Object v : r.values()) {
+                        cells.add(csv(v));
+                    }
+                    out.println(String.join(",", cells));
+                }

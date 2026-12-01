@@ -67,6 +67,8 @@ public class TowerScreen extends Screen {
     private Long selected;
     private boolean routesLoaded;
     private long lastDetailRefresh;
+    /** The light the trip panel shows, so a change of light refreshes the panel at once. */
+    private String detailBand;
     private List<TripSummary> summaries = List.of();
 
     @Override
@@ -102,8 +104,12 @@ public class TowerScreen extends Screen {
         on(Events.PositionsMoved.class, e -> refreshPositions());
         on(Events.TripsEvaluated.class, e -> {
             refreshTrips();
-            if (selected != null && System.currentTimeMillis() - lastDetailRefresh > 8000) {
-                refreshDetail(false);
+            if (selected != null) {
+                TripSummary now = app.monitoring.summary(selected);
+                boolean lightChanged = now != null && !now.riskBand().equals(detailBand);
+                if (lightChanged || System.currentTimeMillis() - lastDetailRefresh > 8000) {
+                    refreshDetail(false);
+                }
             }
         });
         on(Events.IncidentChanged.class, e -> {
@@ -371,6 +377,7 @@ public class TowerScreen extends Screen {
             fixed(grid, 30);
             row = new HBox(6, status, trip, vs, condition, grid);
             row.getStyleClass().add("trip-row");
+            row.setUserData(tripId);
             row.setOnMouseClicked(e -> select(tripId));
         }
 
@@ -550,6 +557,7 @@ public class TowerScreen extends Screen {
     private void renderDetail(Detail d) {
         Trip trip = d.trip();
         TripSummary t = app.monitoring.summary(trip.id);
+        detailBand = t != null ? t.riskBand() : null;
         boolean live = trip.status == TripStatus.IN_PROGRESS;
 
         Label title = Ui.label(trip.code, "detail-title");

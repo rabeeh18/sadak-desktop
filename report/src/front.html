@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Front matter</title>
+<link rel="stylesheet" href="report.css">
+<style>
+.toc { width: 100%; font-size: 12pt; line-height: 1.32; border: none; margin: 0; break-inside: auto; }
+.toc td { border: none; padding: 1.2pt 0; }
+.toc td.n { text-align: right; width: 12mm; vertical-align: bottom; }
+.toc tr.ch td { font-weight: bold; padding-top: 7pt; }
+.toc tr.sec td.t { padding-left: 9mm; }
+.toc .dots { display: flex; align-items: baseline; }
+.toc .dots span.f { flex: 1; border-bottom: 1pt dotted #000; margin: 0 4pt 3pt; }
+.abstract p { text-indent: 0; }
+.live { border: 1pt solid #000; background: #f3f3ee; padding: 6pt 10pt 0; margin: 0 0 10pt; }
+.live-h { font-weight: bold; font-size: 12pt; margin-bottom: 3pt; }
+</style></head>
+<body>
+<section>
+<div class="chapter-head"><h1>Abstract</h1></div>
+<div class="abstract">
+<div class="live"><p><b>Running it:</b> double-click <b>Sadak</b> on the Desktop (Java 21 and Docker Desktop installed), choose <b>Try the demo</b> and pick a role (Dispatcher, a Warehouse desk or a Driver); no password is needed. Source code: <a href="https://github.com/rabeeh18/sadak-desktop">github.com/rabeeh18/sadak-desktop</a></p></div>
+<p>Delivery companies lose sight of their trucks the moment they leave the warehouse. Delays are discovered when customers call, breakdowns are handled over the phone, and nobody can say which deliveries will miss their promised time in the next hour. This project, <b>Sadak: Fleet Operations Control Tower</b>, is a Java desktop application that gives a delivery operation live visibility and a structured way to act on problems.</p>
+<p>The system tracks every truck in real time and recomputes an arrival time for every remaining stop from the planned road time, the truck’s observed pace and the service time at each stop. Every four seconds a monitoring service evaluates each live trip against configurable, explainable rules and gives it one of three lights: On track, Watch or Needs action, always showing the reason. Problems that need a person become incidents with an owner, a timeline and one recommended fix; for a breakdown, the system ranks replacement trucks by reach time, capacity, driver availability and licence validity, and moves the remaining cargo and stops to the chosen truck in a single transaction.</p>
+<p>The application serves four roles from one program: dispatchers use a live control tower with map, incidents, planning, fleet and analytics; warehouse staff run a desk limited to their own warehouse; drivers use a driver screen to record stops and report breakdowns; and customers track parcels with a tracking number and PIN code, leave notes and raise complaints that reach the right warehouse.</p>
+<p>It is implemented in Java 21 with a JavaFX 21 user interface (tables, charts, dialogs, an FXML form, CSS and a WebView map) and MySQL 8.4 in Docker, accessed through plain JDBC with a DAO class per table, a hand-written connection pool and explicit transactions. Consistency is enforced with optimistic and pessimistic locking, check constraints and unique indexes, and 28 automated tests cover the logic and the database rules. A built-in simulation engine drives trucks along real road routes so the complete workflow can be demonstrated live.</p>
+<p><b>Keywords:</b> JavaFX, JDBC, DAO pattern, MySQL, real-time tracking, ETA prediction, rule-based monitoring, incident management, concurrency.</p>
+</div>
+</section>
+<section class="chapter">
+<div class="chapter-head"><h1>Table of Contents</h1></div>
+{{TOC}}
+</section>
+</body></html>

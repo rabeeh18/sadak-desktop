@@ -2,7 +2,7 @@ package com.sadak.desktop.ui;
 
 import javafx.scene.paint.Color;
 
-/** The "Toposheet" palette of the web edition: survey-sheet paper, ink, contour brown, road red. */
+/** The "Toposheet" palette: survey-sheet paper, ink, contour brown, road red. */
 public final class Theme {
 
     public static final Color GROUND = Color.web("#e6e9d6");

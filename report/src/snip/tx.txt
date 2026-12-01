@@ -1,0 +1,53 @@
+    /** Always a transaction of its own, committed independently of any outer one. */
+    public static <T> T newTx(Work<T> work) {
+        DataException last = null;
+        for (int attempt = 0; attempt < 4; attempt++) {
+            Connection c;
+            try {
+                c = borrow();
+            } catch (SQLException e) {
+                throw DataException.wrap(e);
+            }
+            Scope scope = new Scope(c);
+            SCOPES.get().push(scope);
+            try {
+                c.setAutoCommit(false);
+                T result = work.run();
+                c.commit();
+                SCOPES.get().pop();
+                giveBack(c);
+                for (Runnable r : scope.afterCommit) {
+                    try {
+                        r.run();
+                    } catch (RuntimeException e) {
+                        log.log(Level.WARNING, "After-commit action failed", e);
+                    }
+                }
+                return result;
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    c.rollback();
+                } catch (SQLException rollbackFailed) {
+                    log.log(Level.FINE, "Rollback failed", rollbackFailed);
+                }
+                SCOPES.get().pop();
+                giveBack(c);
+                DataException wrapped = e instanceof SQLException sql ? DataException.wrap(sql) : null;
+                if (wrapped != null && wrapped.retryable()) {
+                    last = wrapped;
+                    sleepBeforeRetry(attempt);
+                    continue;
+                }
+                if (e instanceof DataException de && de.retryable()) {
+                    last = de;
+                    sleepBeforeRetry(attempt);
+                    continue;
+                }
+                if (wrapped != null) {
+                    throw wrapped;
+                }
+                throw (RuntimeException) e;
+            }
+        }
+        throw last;
+    }

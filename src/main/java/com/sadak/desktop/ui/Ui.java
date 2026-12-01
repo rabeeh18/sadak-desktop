@@ -42,7 +42,7 @@ import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/** Small builders for the recurring pieces of the screens, so every screen looks like the web edition. */
+/** Small builders for the recurring pieces of the screens, so every screen looks the same. */
 public final class Ui {
 
     private static final Logger log = Logger.getLogger(Ui.class.getName());
@@ -306,7 +306,7 @@ public final class Ui {
         return track;
     }
 
-    /** The little triangle of the web edition's "spot" figures. */
+    /** The little triangle of the "spot" figures. */
     public static Node spot() {
         SVGPath p = new SVGPath();
         p.setContent("M5 0.8 9.4 9.2H0.6z");
@@ -410,7 +410,7 @@ public final class Ui {
         return label(text, "legend-note");
     }
 
-    /** A key/value grid like the web edition's {@code dl.facts}. */
+    /** A key/value grid of facts. */
     public static GridPane facts(Object... pairs) {
         GridPane g = new GridPane();
         g.setHgap(16);

@@ -1,0 +1,32 @@
+    public void startJobs() {
+        scheduler = Executors.newScheduledThreadPool(3, r -> {
+            Thread t = new Thread(() -> {
+                Session.markSystemThread();
+                r.run();
+            }, "sadak-jobs");
+            t.setDaemon(true);
+            return t;
+        });
+        running = true;
+        every(1000, simulation::tick);
+        every(4000, monitoring::cycle);
+        every(5000, ingestion::flush);
+        every(15_000, clockKeeper::save);
+        every(10_000, operations::run);
+        every(60_000, desk::tick);
+        every(60_000, routing::saveCache);
+        every(3_600_000, ingestion::applyRetention);
+    }
+
+    private void every(long millis, Runnable job) {
+        scheduler.scheduleWithFixedDelay(() -> {
+            if (!running) {
+                return;
+            }
+            try {
+                job.run();
+            } catch (RuntimeException e) {
+                log.log(Level.WARNING, "Background job failed: " + e.getMessage(), e);
+            }
+        }, millis, millis, TimeUnit.MILLISECONDS);
+    }

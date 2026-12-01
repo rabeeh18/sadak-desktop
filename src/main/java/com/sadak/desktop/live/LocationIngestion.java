@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.logging.Logger;
 
 /**
- * Position fixes from trucks (here, from the simulator; in the web edition also from drivers' phones).
+ * Position fixes from trucks (from the simulator, and from the driver screen when a driver records a stop).
  * The latest fix per vehicle stays in memory for the screens; history is queued and written in batches
  * every few seconds, so the database is not hit once per truck per second.
  */

@@ -205,7 +205,7 @@ public class Shell {
         HBox.setHgrow(right, Priority.ALWAYS);
         nav.getChildren().forEach(n -> ((Region) n).setMinWidth(Region.USE_PREF_SIZE));
         bar.getChildren().addAll(brand, nav, right);
-        // As on the web edition: below 1600 px wide the menu drops its icons, below 1365 px the brand line too.
+        // Below 1600 px wide the menu drops its icons, below 1365 px the brand line too.
         bar.widthProperty().addListener((o, a, w) -> responsive(w.doubleValue(), brand));
         VBox top = new VBox(bar);
         return top;

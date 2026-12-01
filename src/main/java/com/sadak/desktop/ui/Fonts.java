@@ -7,7 +7,7 @@ import java.io.InputStream;
 import java.util.logging.Logger;
 
 /**
- * The web edition's typefaces, bundled with the app so it looks the same offline: Archivo for text,
+ * The typefaces, bundled with the app so it looks the same offline: Archivo for text,
  * its expanded cut for the SADAK title, its condensed cut for figures, and Anek Gurmukhi for the ਸੜਕ mark.
  * Both families are under the SIL Open Font License (see fonts/OFL.txt). Without them, Segoe UI and
  * Nirmala UI stand in.

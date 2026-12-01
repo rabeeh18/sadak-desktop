@@ -1,0 +1,10 @@
+        out.sort((a, b) -> a.watch() != b.watch() ? (a.watch() ? 1 : -1) : Integer.compare(b.points(), a.points()));
+        int score = Math.min(100, out.stream().mapToInt(RiskAssessment.Contribution::points).sum());
+        return new RiskAssessment(score, light(out), List.copyOf(out), worstLate, close, late);
+
+    static RiskBand light(List<RiskAssessment.Contribution> found) {
+        if (found.stream().anyMatch(c -> !c.watch())) {
+            return RiskBand.HIGH;
+        }
+        return found.isEmpty() ? RiskBand.LOW : RiskBand.MEDIUM;
+    }

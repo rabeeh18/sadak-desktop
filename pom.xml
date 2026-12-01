@@ -5,10 +5,10 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.sadak</groupId>
-    <artifactId>sadak-desktop</artifactId>
+    <artifactId>sadak</artifactId>
     <version>1.0.0</version>
-    <name>Sadak Desktop</name>
-    <description>Fleet operations control tower: JavaFX desktop client on plain JDBC and MySQL</description>
+    <name>Sadak</name>
+    <description>Fleet operations control tower: JavaFX, JDBC and MySQL</description>
 
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
@@ -43,10 +43,27 @@
             <artifactId>gson</artifactId>
             <version>2.11.0</version>
         </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.11.4</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.2</version>
+                <configuration>
+                    <includes>
+                        <include>**/*Test.java</include>
+                        <include>**/*IT.java</include>
+                    </includes>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.openjfx</groupId>
                 <artifactId>javafx-maven-plugin</artifactId>

@@ -66,7 +66,7 @@
       preferCanvas: false
     });
     map.attributionControl.setPrefix(false);
-    // Desktop edition: OpenStreetMap tiles, switching to CARTO's OSM-based tiles if the OSM servers refuse
+    // OpenStreetMap tiles, switching to CARTO's OSM-based tiles if the OSM servers refuse
     // requests from the embedded browser (they can, without a web page referrer).
     // keepBuffer holds more tiles around the view so panning and resizing do not drop to grey.
     const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {

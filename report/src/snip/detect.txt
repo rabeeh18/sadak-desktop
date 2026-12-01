@@ -1,0 +1,14 @@
+    public Incident detect(Detection d) {
+        DataException last = null;
+        for (int attempt = 0; attempt < 4; attempt++) {
+            try {
+                return Db.newTx(() -> upsert(d));
+            } catch (DataException race) {
+                if (!race.isDuplicateKey() && !race.retryable()) {
+                    throw race;
+                }
+                last = race;
+            }
+        }
+        throw last;
+    }

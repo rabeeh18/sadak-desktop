@@ -1,0 +1,22 @@
+    /** Runs a user action off the UI thread; reports the outcome as a toast and refreshes on success. */
+    public static void act(Runnable action, String okTitle, Runnable after) {
+        actWith(() -> {
+            action.run();
+            return okTitle;
+        }, after);
+    }
+
+    public static String message(Throwable e) {
+        if (e instanceof BusinessException) {
+            return e.getMessage();
+        }
+        if (e instanceof DataException de) {
+            return switch (de.kind()) {
+                case DUPLICATE_KEY -> "That already exists";
+                case OPTIMISTIC_LOCK -> "Someone else changed this at the same time. Try again.";
+                case CONSTRAINT -> "The database refused the change: " + de.getMessage();
+                default -> "Database error: " + de.getMessage();
+            };
+        }
+        return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+    }

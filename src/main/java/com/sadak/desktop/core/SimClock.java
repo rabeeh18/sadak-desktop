@@ -49,9 +49,8 @@ public final class SimClock {
     }
 
     /**
-     * Restores a saved simulated time. Unlike the always-on web server, the desktop app is closed between
-     * sessions, so the demo day carries on from where it stopped instead of jumping to today's date
-     * (which would make every trip of the saved day hours late).
+     * Restores a saved simulated time. The app is closed between sessions, so the demo day carries on from
+     * where it stopped instead of jumping to today's date (which would make every trip of the saved day hours late).
      */
     public synchronized void restore(Instant savedSimNow, double savedSpeed, boolean savedPaused) {
         anchorSim = savedSimNow != null ? savedSimNow : Instant.now();

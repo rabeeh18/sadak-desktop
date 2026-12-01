@@ -47,7 +47,7 @@ public final class AppConfig {
                 log.info("Settings read from " + FILE);
             } else {
                 try (Writer writer = Files.newBufferedWriter(FILE, StandardCharsets.UTF_8)) {
-                    config.props.store(writer, "Sadak desktop settings. Edit and restart the app to apply.");
+                    config.props.store(writer, "Sadak settings. Edit and restart the app to apply.");
                 }
                 log.info("Default settings written to " + FILE);
             }
@@ -57,8 +57,9 @@ public final class AppConfig {
         return config;
     }
 
+    /** A setting; a JVM option {@code -Dsadak.<key>=...} overrides the file (the tests use it to pick their own database). */
     public String get(String key) {
-        String value = props.getProperty(key);
+        String value = System.getProperty("sadak." + key, props.getProperty(key));
         if (value == null) {
             throw new IllegalStateException("Missing setting " + key);
         }

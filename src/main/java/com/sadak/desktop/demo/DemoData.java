@@ -2,7 +2,7 @@ package com.sadak.desktop.demo;
 
 import java.util.List;
 
-/** The launch region: six Punjab warehouses and the towns they deliver to, as in the web edition. */
+/** The launch region: six Punjab warehouses and the towns they deliver to. */
 final class DemoData {
 
     private DemoData() {

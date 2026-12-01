@@ -1,0 +1,25 @@
+    public void cycle() {
+        Instant now = clock.now();
+        Set<Long> seen = new HashSet<>();
+        for (LiveTrip lt : live.all()) {
+            try {
+                Outcome outcome = Db.newTx(() -> evaluate(lt, now));
+                if (outcome != null) {
+                    latest.put(lt.tripId, outcome.summary());
+                    seen.add(lt.tripId);
+                    raiseIncidents(lt, outcome, now);
+                }
+            } catch (RuntimeException e) {
+                log.warning("Monitoring failed for " + lt.tripCode + ": " + e);
+            }
+        }
+        try {
+            checkDepartures(now);
+        } catch (RuntimeException e) {
+            log.warning("Departure check failed: " + e);
+        }
+        latest.keySet().removeIf(id -> !seen.contains(id));
+        activeConditions.keySet().removeIf(k -> !seen.contains(Long.valueOf(k.substring(0, k.indexOf(':')))));
+        conditionSeverity.keySet().removeIf(k -> !seen.contains(Long.valueOf(k.substring(0, k.indexOf(':')))));
+        Events.publish(new Events.TripsEvaluated());
+    }

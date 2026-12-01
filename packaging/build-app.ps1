@@ -1,4 +1,4 @@
-# Builds the desktop app into dist\Sadak and puts a "Sadak" shortcut on the Desktop and in dist.
+# Builds the app into dist\Sadak and puts a "Sadak" shortcut on the Desktop and in dist.
 # Run from the project folder:  powershell -ExecutionPolicy Bypass -File packaging\build-app.ps1
 #
 # The shortcut starts the app with the installed JDK's javaw.exe (a signed Microsoft binary), which runs on
@@ -16,7 +16,7 @@ Copy-Item -Recurse target\app\* $dist
 Copy-Item packaging\sadak.ico $dist
 
 $javaw = Join-Path (Split-Path (Get-Command java).Source -Parent) 'javaw.exe'
-$jar = (Get-ChildItem "$dist\sadak-desktop-*.jar" | Select-Object -First 1).FullName
+$jar = (Get-ChildItem "$dist\sadak-*.jar" | Select-Object -First 1).FullName
 
 function New-Shortcut([string] $path) {
     $shell = New-Object -ComObject WScript.Shell

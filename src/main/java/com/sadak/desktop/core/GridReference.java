@@ -2,7 +2,7 @@ package com.sadak.desktop.core;
 
 /**
  * The map sheet's grid: lettered columns and numbered rows of 0.25 degree squares over Punjab,
- * so people can say "the truck is in G6" on a call. Same grid as the web edition.
+ * so people can say "the truck is in G6" on a call.
  */
 public final class GridReference {
 

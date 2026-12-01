@@ -1,0 +1,18 @@
+    /** Batched write: queued history rows, plus each vehicle's latest position. Runs every 5 seconds. */
+    public void flush() {
+        List<LogDao.LocationRow> batch = new ArrayList<>();
+        LogDao.LocationRow next;
+        while ((next = queue.poll()) != null) {
+            batch.add(next);
+        }
+        List<Fix> fixes = List.copyOf(latest.values());
+        if (batch.isEmpty() && fixes.isEmpty()) {
+            return;
+        }
+        Db.tx(() -> {
+            logDao.locations(batch);
+            for (Fix f : fixes) {
+                vehicles.recordPosition(f.vehicleId(), f.position().lat(), f.position().lng(), f.at());
+            }
+        });
+    }

@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.function.LongConsumer;
 
 /**
- * The survey-sheet map of the web edition (Leaflet, OpenStreetMap, the lettered grid and its collar),
+ * The survey-sheet map (Leaflet, OpenStreetMap, the lettered grid and its collar),
  * hosted in a JavaFX {@link WebView}. Java calls the page through {@code window.sadak}; clicks on a truck
  * come back through {@link Bridge#select(Object)}.
  */

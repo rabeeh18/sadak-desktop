@@ -7,7 +7,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
-/** Formatting used across the screens, the same wording as the web edition. */
+/** Formatting used across the screens, so times, distances and weights read the same everywhere. */
 public final class Fmt {
 
     public static final ZoneId ZONE = ZoneId.of("Asia/Kolkata");

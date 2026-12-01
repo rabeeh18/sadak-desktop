@@ -1,10 +1,9 @@
--- Sadak desktop schema for MySQL 8.
--- Same model as the web edition's PostgreSQL schema (migrations V1 to V8), translated:
---   * bigserial            -> BIGINT AUTO_INCREMENT
---   * timestamptz          -> DATETIME(3), always written and read as UTC by the DAO layer
---   * partial unique index -> a STORED generated column that is NULL when the rule does not apply,
---                             plus a UNIQUE index on it (MySQL allows many NULLs in a unique index)
---   * sequences            -> the code_sequences table, advanced with LAST_INSERT_ID(expr)
+-- Sadak schema for MySQL 8.
+--   * ids                   -> BIGINT AUTO_INCREMENT
+--   * times                 -> DATETIME(3), always written and read as UTC by the DAO layer
+--   * "only one at a time"  -> a STORED generated column that is NULL when the rule does not apply,
+--                              plus a UNIQUE index on it (MySQL allows many NULLs in a unique index)
+--   * readable codes        -> the code_sequences table, advanced with LAST_INSERT_ID(expr)
 
 CREATE TABLE warehouses (
     id           BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -72,7 +71,7 @@ CREATE TABLE maintenance_records (
     started_at  DATETIME(3)  NOT NULL,
     ended_at    DATETIME(3),
     created_by  VARCHAR(60),
-    -- one open record per vehicle (Postgres: partial unique index where ended_at is null)
+    -- one open record per vehicle
     open_vehicle BIGINT AS (CASE WHEN ended_at IS NULL THEN vehicle_id END) STORED,
     CONSTRAINT ck_maintenance_dates CHECK (ended_at IS NULL OR ended_at >= started_at),
     CONSTRAINT fk_maintenance_vehicle FOREIGN KEY (vehicle_id) REFERENCES vehicles (id),
@@ -309,7 +308,7 @@ CREATE TABLE incidents (
     resolution        VARCHAR(500),
     condition_cleared BOOLEAN NOT NULL DEFAULT FALSE,
     version           INT NOT NULL DEFAULT 0,
-    -- one open incident per trip and type (Postgres: ux_incident_open ... where status <> 'RESOLVED')
+    -- one open incident per trip and type
     open_key VARCHAR(60) AS (CASE WHEN status <> 'RESOLVED' THEN CONCAT(trip_id, ':', type) END) STORED,
     CONSTRAINT fk_incidents_trip FOREIGN KEY (trip_id) REFERENCES trips (id),
     CONSTRAINT fk_incidents_shipment FOREIGN KEY (shipment_id) REFERENCES shipments (id),

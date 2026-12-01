@@ -1,0 +1,11 @@
+CREATE TABLE incidents (
+    id                BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+    ...
+
+    -- one open incident per trip and type
+    open_key VARCHAR(60) AS (CASE WHEN status <> 'RESOLVED' THEN CONCAT(trip_id, ':', type) END) STORED,
+
+    ...
+
+    UNIQUE KEY ux_incident_open (open_key),

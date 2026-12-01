@@ -23,7 +23,7 @@ import javafx.scene.layout.VBox;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** "Try the demo" (pick who you want to be) and "Track a parcel", as on the web sign-in page. */
+/** "Try the demo" (pick who you want to be) and "Track a parcel". */
 public class LoginScreen extends Screen {
 
     private final VBox pane = new VBox(12);
@@ -132,7 +132,7 @@ public class LoginScreen extends Screen {
         return box;
     }
 
-    /** A role that opens into a list of choices (the web edition's details/summary). */
+    /** A role that opens into a list of choices. */
     private VBox picker(String icon, String title, String text, Consumer<VBox> fill) {
         HBox head = role(icon, title, text, true);
         head.getStyleClass().remove("demo-role");

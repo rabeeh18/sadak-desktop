@@ -17,7 +17,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
-/** An incident as a card with its one main fix, as on the web edition's tower and incident board. */
+/** An incident as a card with its one main fix, as on the tower and the incident board. */
 public final class IncidentCards {
 
     private IncidentCards() {

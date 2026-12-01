@@ -196,7 +196,7 @@ public class SadakApp extends Application {
         }
     }
 
-    /** The favicon of the web edition: a red ੜ on paper. */
+    /** The window icon: a red ੜ on paper. */
     private static WritableImage windowIcon() {
         Text t = new Text("ੜ");
         t.setFont(Font.font(Fonts.mark, FontWeight.EXTRA_BOLD, 52));

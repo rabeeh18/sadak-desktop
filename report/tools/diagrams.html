@@ -1,0 +1,566 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Diagrams</title>
+<style>
+  body { margin: 0; padding: 24px; background: #fff; font-family: "Times New Roman", serif; }
+  .fig { display: inline-block; padding: 16px; background: #fff; margin: 0 0 40px; }
+  .mermaid { font-family: "Times New Roman", serif; }
+  svg text { font-family: "Times New Roman", serif; }
+</style>
+</head><body>
+
+<!-- ============================================================ architecture -->
+<div class="fig" id="architecture">
+<svg width="1100" height="800" viewBox="0 0 1100 800" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#222"/></marker>
+  </defs>
+  <style>
+    .box { fill: #fff; stroke: #222; stroke-width: 1.4; }
+    .layer { fill: #f4f4f4; stroke: #222; stroke-width: 1.2; }
+    .ttl { font-size: 17px; font-weight: bold; }
+    .lbl { font-size: 14px; }
+    .sm { font-size: 12.5px; fill: #333; }
+    .ln { stroke: #222; stroke-width: 1.3; fill: none; marker-end: url(#ar); }
+    .dash { stroke-dasharray: 5 4; }
+  </style>
+  <!-- users -->
+  <rect x="20" y="20" width="1060" height="96" class="layer"/>
+  <text x="34" y="42" class="ttl">Users (one desktop window, role picked at sign-in)</text>
+  <rect x="40" y="52" width="230" height="50" class="box"/><text x="155" y="74" text-anchor="middle" class="lbl">Dispatcher</text><text x="155" y="92" text-anchor="middle" class="sm">Control tower, planning, analytics</text>
+  <rect x="295" y="52" width="230" height="50" class="box"/><text x="410" y="74" text-anchor="middle" class="lbl">Warehouse staff</text><text x="410" y="92" text-anchor="middle" class="sm">Warehouse desk, complaints</text>
+  <rect x="550" y="52" width="230" height="50" class="box"/><text x="665" y="74" text-anchor="middle" class="lbl">Driver</text><text x="665" y="92" text-anchor="middle" class="sm">Driver screen: stops, breakdown</text>
+  <rect x="805" y="52" width="255" height="50" class="box"/><text x="932" y="74" text-anchor="middle" class="lbl">Customer (no account)</text><text x="932" y="92" text-anchor="middle" class="sm">Track a parcel, note, complaint</text>
+  <path d="M155 102 L155 158" class="ln"/><path d="M410 102 L410 158" class="ln"/><path d="M665 102 L665 158" class="ln"/><path d="M932 102 L932 158" class="ln"/>
+  <text x="168" y="136" class="sm">mouse and keyboard events</text>
+
+  <!-- application -->
+  <rect x="20" y="160" width="1060" height="470" class="layer"/>
+  <text x="34" y="184" class="ttl">Sadak application (one Java 21 process)</text>
+
+  <rect x="40" y="196" width="700" height="96" class="box"/>
+  <text x="56" y="218" class="lbl" font-weight="bold">Presentation layer: JavaFX 21</text>
+  <text x="56" y="240" class="sm">SadakApp (Application: init, start, stop) · Shell (top bar, menu, clock, notifications, Back)</text>
+  <text x="56" y="258" class="sm">20 screens: Tower, Trips, Incidents, Planning, Shipments, Fleet, Analytics, Desk, Driver, Track …</text>
+  <text x="56" y="276" class="sm">TableView, ListView, charts, dialogs · AddDriver.fxml + controller · theme.css</text>
+
+  <rect x="760" y="196" width="300" height="96" class="box"/>
+  <text x="776" y="218" class="lbl" font-weight="bold">MapView: WebView</text>
+  <text x="776" y="240" class="sm">Leaflet survey-sheet map (map.html)</text>
+  <text x="776" y="258" class="sm">Java → map: executeScript(JSON)</text>
+  <text x="776" y="276" class="sm">map → Java: javaApp bridge object</text>
+  <path d="M740 244 L758 244" class="ln"/>
+
+  <path d="M300 292 L300 334" class="ln"/>
+  <text x="310" y="318" class="sm">Ui.load / Ui.act on worker threads</text>
+  <path d="M600 336 L600 294" class="ln"/>
+  <text x="610" y="318" class="sm">Events → Platform.runLater</text>
+
+  <rect x="40" y="336" width="640" height="150" class="box"/>
+  <text x="56" y="358" class="lbl" font-weight="bold">Service layer (plain Java classes)</text>
+  <text x="56" y="380" class="sm">TripService · ShipmentService · IncidentService · RecommendationService</text>
+  <text x="56" y="398" class="sm">CustomerHelpService · FleetService · RoutingService · SettingsService</text>
+  <text x="56" y="416" class="sm">NotificationService · Audit · Session (who is acting)</text>
+  <text x="56" y="440" class="sm">LiveFleet: in-memory picture of every trip on the road</text>
+  <text x="56" y="458" class="sm">EtaCalculator + RiskEngine: arrival times and rule-based problem detection</text>
+  <text x="56" y="476" class="sm">Events: in-process event bus, delivered after the transaction commits</text>
+
+  <rect x="700" y="336" width="360" height="150" class="box"/>
+  <text x="716" y="358" class="lbl" font-weight="bold">Background jobs (ScheduledExecutorService)</text>
+  <text x="716" y="382" class="sm">SimulationEngine: moves trucks · every 1 s</text>
+  <text x="716" y="400" class="sm">MonitoringService: ETA, problems, incidents · 4 s</text>
+  <text x="716" y="418" class="sm">LocationIngestion: batched position writes · 5 s</text>
+  <text x="716" y="436" class="sm">DemoOperations: books and dispatches · 10 s</text>
+  <text x="716" y="454" class="sm">ClockKeeper: saves the simulated clock · 15 s</text>
+  <text x="716" y="472" class="sm">DemoDesk, route cache · 60 s · retention · 1 h</text>
+
+  <rect x="40" y="500" width="1020" height="112" class="box"/>
+  <text x="56" y="522" class="lbl" font-weight="bold">Data access layer: JDBC</text>
+  <text x="56" y="544" class="sm">12 DAO classes (TripDao, ShipmentDao, IncidentDao, VehicleDao, ReportDao …): SQL, ResultSet → model objects, SELECT … FOR UPDATE, version checks</text>
+  <text x="56" y="564" class="sm">Sql: PreparedStatement with ? parameters, generated keys, batches, code sequences · RowMapper&lt;T&gt;</text>
+  <text x="56" y="584" class="sm">Db: connection pool (ArrayBlockingQueue of 12), transactions per thread (ThreadLocal), commit / rollback, retries, after-commit actions</text>
+  <text x="56" y="602" class="sm">DataException: MySQL error codes → duplicate key, deadlock, lock timeout, constraint, lost update</text>
+
+  <!-- db, external, files -->
+  <path d="M220 612 L220 673" class="ln"/>
+  <text x="232" y="652" class="sm">JDBC (Connector/J)</text>
+  <rect x="40" y="675" width="360" height="96" class="box"/>
+  <text x="220" y="702" text-anchor="middle" class="lbl" font-weight="bold">MySQL 8.4 in Docker</text>
+  <text x="220" y="724" text-anchor="middle" class="sm">container sadak-mysql · localhost:3306</text>
+  <text x="220" y="742" text-anchor="middle" class="sm">23 tables from schema.sql · data in a volume</text>
+  <text x="220" y="760" text-anchor="middle" class="sm">started by the app when it is not running</text>
+
+  <path d="M585 612 L585 673" class="ln dash"/>
+  <rect x="420" y="675" width="330" height="96" class="box"/>
+  <text x="585" y="702" text-anchor="middle" class="lbl" font-weight="bold">External services (internet)</text>
+  <text x="585" y="724" text-anchor="middle" class="sm">OSRM routing API over HttpClient</text>
+  <text x="585" y="742" text-anchor="middle" class="sm">(straight-line fallback if unreachable)</text>
+  <text x="585" y="760" text-anchor="middle" class="sm">OpenStreetMap tiles, loaded by the WebView</text>
+
+  <path d="M915 612 L915 673" class="ln dash"/>
+  <rect x="770" y="675" width="290" height="96" class="box"/>
+  <text x="915" y="702" text-anchor="middle" class="lbl" font-weight="bold">Local files (~/.sadak)</text>
+  <text x="915" y="724" text-anchor="middle" class="sm">sadak.properties: settings</text>
+  <text x="915" y="742" text-anchor="middle" class="sm">sadak.log: java.util.logging</text>
+  <text x="915" y="760" text-anchor="middle" class="sm">routes.cache: serialized road routes</text>
+</svg>
+</div>
+
+<!-- ============================================================ use case -->
+<div class="fig" id="usecase">
+<svg width="1100" height="860" viewBox="0 0 1100 860" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .uc { fill: #fff; stroke: #222; stroke-width: 1.3; }
+    .t { font-size: 14px; }
+    .a { font-size: 15px; font-weight: bold; }
+    .l { stroke: #222; stroke-width: 1; }
+    .ext { stroke: #222; stroke-width: 1; stroke-dasharray: 5 4; }
+    .sys { fill: none; stroke: #222; stroke-width: 1.6; }
+  </style>
+  <rect x="200" y="20" width="700" height="820" class="sys"/>
+  <text x="550" y="46" text-anchor="middle" font-size="18" font-weight="bold">Sadak: Fleet Operations Control Tower</text>
+
+  <!-- actor helper: head, body -->
+  <g id="actors">
+    <!-- Dispatcher -->
+    <g transform="translate(90,170)"><circle cx="0" cy="0" r="14" fill="#fff" stroke="#222" stroke-width="1.4"/><path d="M0 14 L0 54 M-24 30 L24 30 M0 54 L-18 84 M0 54 L18 84" stroke="#222" stroke-width="1.4" fill="none"/><text x="0" y="104" text-anchor="middle" class="a">Dispatcher</text></g>
+    <!-- Warehouse -->
+    <g transform="translate(90,560)"><circle cx="0" cy="0" r="14" fill="#fff" stroke="#222" stroke-width="1.4"/><path d="M0 14 L0 54 M-24 30 L24 30 M0 54 L-18 84 M0 54 L18 84" stroke="#222" stroke-width="1.4" fill="none"/><text x="0" y="104" text-anchor="middle" class="a">Warehouse staff</text></g>
+    <!-- Driver -->
+    <g transform="translate(1010,170)"><circle cx="0" cy="0" r="14" fill="#fff" stroke="#222" stroke-width="1.4"/><path d="M0 14 L0 54 M-24 30 L24 30 M0 54 L-18 84 M0 54 L18 84" stroke="#222" stroke-width="1.4" fill="none"/><text x="0" y="104" text-anchor="middle" class="a">Driver</text></g>
+    <!-- Customer -->
+    <g transform="translate(1010,470)"><circle cx="0" cy="0" r="14" fill="#fff" stroke="#222" stroke-width="1.4"/><path d="M0 14 L0 54 M-24 30 L24 30 M0 54 L-18 84 M0 54 L18 84" stroke="#222" stroke-width="1.4" fill="none"/><text x="0" y="104" text-anchor="middle" class="a">Customer</text></g>
+    <!-- System -->
+    <g transform="translate(1010,700)"><rect x="-34" y="-10" width="68" height="44" fill="#fff" stroke="#222" stroke-width="1.4"/><text x="0" y="17" text-anchor="middle" font-size="12">«timer»</text><text x="0" y="56" text-anchor="middle" class="a">Scheduler</text></g>
+  </g>
+
+  <!-- dispatcher use cases (left column) -->
+  <g>
+    <ellipse cx="385" cy="90" rx="160" ry="24" class="uc"/><text x="385" y="95" text-anchor="middle" class="t">Watch the fleet live on the map</text>
+    <ellipse cx="385" cy="148" rx="160" ry="24" class="uc"/><text x="385" y="153" text-anchor="middle" class="t">See a trip's light and what's wrong</text>
+    <ellipse cx="385" cy="206" rx="160" ry="24" class="uc"/><text x="385" y="211" text-anchor="middle" class="t">Handle an incident (one main fix)</text>
+    <ellipse cx="385" cy="264" rx="160" ry="24" class="uc"/><text x="385" y="269" text-anchor="middle" class="t">Plan a trip</text>
+    <ellipse cx="385" cy="322" rx="160" ry="24" class="uc"/><text x="385" y="327" text-anchor="middle" class="t">Simulate a problem (demo)</text>
+    <ellipse cx="385" cy="380" rx="160" ry="24" class="uc"/><text x="385" y="385" text-anchor="middle" class="t">Manage fleet and workshop visits</text>
+    <ellipse cx="385" cy="438" rx="160" ry="24" class="uc"/><text x="385" y="443" text-anchor="middle" class="t">View analytics and export CSV</text>
+  </g>
+  <!-- shared / warehouse -->
+  <g>
+    <ellipse cx="385" cy="520" rx="160" ry="24" class="uc"/><text x="385" y="525" text-anchor="middle" class="t">Book a shipment</text>
+    <ellipse cx="385" cy="578" rx="160" ry="24" class="uc"/><text x="385" y="583" text-anchor="middle" class="t">Run the warehouse desk</text>
+    <ellipse cx="385" cy="636" rx="160" ry="24" class="uc"/><text x="385" y="641" text-anchor="middle" class="t">Answer and resolve a complaint</text>
+    <ellipse cx="385" cy="694" rx="160" ry="24" class="uc"/><text x="385" y="699" text-anchor="middle" class="t">Rebook a failed delivery</text>
+  </g>
+  <!-- driver -->
+  <g>
+    <ellipse cx="730" cy="110" rx="150" ry="24" class="uc"/><text x="730" y="115" text-anchor="middle" class="t">Start a trip</text>
+    <ellipse cx="730" cy="168" rx="150" ry="24" class="uc"/><text x="730" y="173" text-anchor="middle" class="t">Record arrival and delivery</text>
+    <ellipse cx="730" cy="226" rx="150" ry="24" class="uc"/><text x="730" y="231" text-anchor="middle" class="t">Record a failed delivery</text>
+    <ellipse cx="730" cy="284" rx="150" ry="24" class="uc"/><text x="730" y="289" text-anchor="middle" class="t">Report a breakdown</text>
+    <ellipse cx="730" cy="342" rx="150" ry="24" class="uc"/><text x="730" y="347" text-anchor="middle" class="t">See the next stop and its ETA</text>
+  </g>
+  <!-- customer -->
+  <g>
+    <ellipse cx="730" cy="430" rx="150" ry="24" class="uc"/><text x="730" y="435" text-anchor="middle" class="t">Track a parcel</text>
+    <ellipse cx="730" cy="488" rx="150" ry="24" class="uc"/><text x="730" y="493" text-anchor="middle" class="t">Leave a note for the driver</text>
+    <ellipse cx="730" cy="546" rx="150" ry="24" class="uc"/><text x="730" y="551" text-anchor="middle" class="t">Report a problem</text>
+  </g>
+  <!-- system -->
+  <g>
+    <ellipse cx="730" cy="650" rx="150" ry="24" class="uc"/><text x="730" y="655" text-anchor="middle" class="t">Detect problems, open incidents</text>
+    <ellipse cx="730" cy="708" rx="150" ry="24" class="uc"/><text x="730" y="713" text-anchor="middle" class="t">Recalculate ETAs</text>
+    <ellipse cx="730" cy="766" rx="150" ry="24" class="uc"/><text x="730" y="771" text-anchor="middle" class="t">Simulate trucks, dispatch demo trips</text>
+  </g>
+
+  <!-- associations: dispatcher -->
+  <g class="l">
+    <line x1="114" y1="200" x2="225" y2="90"/><line x1="114" y1="200" x2="225" y2="148"/><line x1="114" y1="200" x2="225" y2="206"/>
+    <line x1="114" y1="200" x2="225" y2="264"/><line x1="114" y1="200" x2="225" y2="322"/><line x1="114" y1="200" x2="225" y2="380"/>
+    <line x1="114" y1="200" x2="225" y2="438"/><line x1="114" y1="200" x2="225" y2="520"/><line x1="114" y1="200" x2="225" y2="636"/>
+  </g>
+  <!-- warehouse -->
+  <g class="l">
+    <line x1="114" y1="590" x2="225" y2="520"/><line x1="114" y1="590" x2="225" y2="578"/><line x1="114" y1="590" x2="225" y2="636"/><line x1="114" y1="590" x2="225" y2="694"/>
+  </g>
+  <!-- driver -->
+  <g class="l">
+    <line x1="986" y1="200" x2="880" y2="110"/><line x1="986" y1="200" x2="880" y2="168"/><line x1="986" y1="200" x2="880" y2="226"/><line x1="986" y1="200" x2="880" y2="284"/><line x1="986" y1="200" x2="880" y2="342"/>
+  </g>
+  <!-- customer -->
+  <g class="l">
+    <line x1="986" y1="500" x2="880" y2="430"/><line x1="986" y1="500" x2="880" y2="488"/><line x1="986" y1="500" x2="880" y2="546"/>
+  </g>
+  <!-- scheduler -->
+  <g class="l">
+    <line x1="976" y1="712" x2="880" y2="650"/><line x1="976" y1="712" x2="880" y2="708"/><line x1="976" y1="712" x2="880" y2="766"/>
+  </g>
+  <!-- includes -->
+  <line x1="580" y1="650" x2="545" y2="206" class="ext"/>
+  <text x="572" y="420" font-size="12" transform="rotate(-85 572 420)">«include» incident appears</text>
+  <line x1="580" y1="546" x2="545" y2="636" class="ext"/>
+  <text x="520" y="602" font-size="12">«include»</text>
+</svg>
+</div>
+
+<!-- ============================================================ class diagram: domain -->
+<div class="fig" id="class-domain"><pre class="mermaid">
+classDiagram
+  direction TB
+  class Warehouse {
+    +long id
+    +String code
+    +String name
+    +String city
+    +String deskPhone
+    +deskOpenAt(LocalTime) boolean
+  }
+  class Vehicle {
+    +long id
+    +String registration
+    +int capacityKg
+    +VehicleStatus status
+    +boolean simulated
+  }
+  class Driver {
+    +long id
+    +String fullName
+    +String phone
+    +LocalDate licenseExpiry
+    +licenseValidOn(LocalDate) boolean
+  }
+  class Trip {
+    +long id
+    +String code
+    +TripStatus status
+    +Instant plannedStart
+    +int riskScore
+    +RiskBand riskBand
+    +int version
+    +start(Instant)
+    +complete(Instant)
+    +applyRisk(int, RiskBand, String, Instant)
+    +nextOpenStop() Optional~TripStop~
+  }
+  class TripStop {
+    +int seq
+    +Kind kind
+    +int serviceMin
+    +Instant plannedArrival
+    +Instant eta
+    +StopStatus status
+    +arrive(Instant)
+    +finish(StopStatus, Instant)
+  }
+  class Shipment {
+    +String trackingNo
+    +String destPin
+    +Instant deadline
+    +ShipmentStatus status
+    +String customerNote
+    +transition(ShipmentStatus) ShipmentStatus
+    +markDelivered(Instant)
+    +markFailed(String)
+    +leaveNote(String, Instant)
+  }
+  class Incident {
+    +String code
+    +IncidentType type
+    +IncidentStatus status
+    +int detectionCount
+    +int version
+    +redetect(RiskBand, String, String, Instant) boolean
+    +acknowledge(String, Instant)
+    +resolve(String, Instant)
+  }
+  class Complaint {
+    +String code
+    +ComplaintCategory category
+    +String callbackPhone
+    +Status status
+    +String reply
+    +take(String, Instant)
+    +sendToDispatch()
+    +resolve(String, String, Instant)
+  }
+  class User {
+    +String username
+    +String fullName
+    +Role role
+    +Long warehouseId
+    +Long driverId
+    +isWarehouse() boolean
+  }
+  class MaintenanceRecord {
+    +Kind kind
+    +String reason
+    +Instant startedAt
+    +Instant endedAt
+    +isOpen() boolean
+  }
+  Warehouse "1" <-- "*" Vehicle : home
+  Warehouse "1" <-- "*" Driver : home
+  Driver "0..1" --> "1" User : signs in as
+  Trip "*" --> "1" Vehicle
+  Trip "*" --> "1" Driver
+  Trip "*" --> "1" Warehouse
+  Trip "1" *-- "1..*" TripStop : stops
+  Shipment "*" --> "0..1" Trip
+  Shipment "*" --> "0..1" TripStop
+  Shipment "*" --> "1" Warehouse : origin
+  Incident "*" --> "0..1" Trip
+  Complaint "*" --> "1" Shipment
+  MaintenanceRecord "*" --> "1" Vehicle
+</pre></div>
+
+<!-- ============================================================ class diagram: monitoring -->
+<div class="fig" id="class-services"><pre class="mermaid">
+classDiagram
+  direction TB
+  class SimulationEngine {
+    -Map~Long,SimState~ states
+    +tick()
+    +apply(long, Scenario)
+  }
+  class LocationIngestion {
+    -Map~Long,Fix~ latest
+    -ConcurrentLinkedQueue~LocationRow~ queue
+    +ingest(long, GeoPoint, Double, Instant)
+    +flush()
+  }
+  class LiveFleet {
+    -Map~Long,LiveTrip~ byTrip
+    +all() Collection~LiveTrip~
+    +find(long) Optional~LiveTrip~
+  }
+  class LiveTrip {
+    +RouteLine route
+    -GeoPoint position
+    -double progress
+    +paceFactor() double
+    +openStops() List~OpenStop~
+  }
+  class MonitoringService {
+    -Map~Long,TripSummary~ latest
+    +cycle()
+    +summaries() List~TripSummary~
+  }
+  class EtaCalculator {
+    +compute(LiveTrip, int, Instant) TripEta
+  }
+  class RiskEngine {
+    +WATCH_RULES Set~String~
+    +assess(LiveTrip, TripEta, List~Shipment~, Instant) RiskAssessment
+  }
+  class RiskAssessment {
+    &lt;&lt;record&gt;&gt;
+    +int score
+    +RiskBand band
+    +List~Contribution~ contributions
+  }
+  class IncidentService {
+    +detect(Detection) Incident
+    +conditionCleared(long, IncidentType)
+    +acknowledge(long)
+    +sendReplacement(long, Long, Long) String
+  }
+  class NotificationService {
+    +notifyRole(Role, RiskBand, String, String, String)
+  }
+  class IncidentDao {
+    +findOpen(long, IncidentType) Optional~Incident~
+    +insert(Incident) long
+    +update(Incident)
+  }
+  class TripDao {
+    +find(long) Optional~Trip~
+    +lock(long) Trip
+    +update(Trip)
+  }
+  class Db {
+    &lt;&lt;JDBC&gt;&gt;
+    -ArrayBlockingQueue~Connection~ pool
+    +tx(Work~T~) T
+    +newTx(Work~T~) T
+    +afterCommit(Runnable)
+  }
+  class Events {
+    +publish(Object)
+    +on(Class~E~, Consumer~E~) Runnable
+  }
+  SimulationEngine --> LocationIngestion : positions
+  LocationIngestion --> LiveFleet
+  LiveFleet "1" o-- "*" LiveTrip
+  MonitoringService --> LiveFleet
+  MonitoringService --> EtaCalculator
+  MonitoringService --> RiskEngine
+  RiskEngine ..> RiskAssessment : creates
+  MonitoringService --> IncidentService
+  MonitoringService --> TripDao
+  IncidentService --> IncidentDao
+  IncidentService --> NotificationService
+  IncidentService ..> Events : publishes
+  IncidentDao ..> Db
+  TripDao ..> Db
+  Events ..> Db : after commit
+</pre></div>
+
+<!-- ============================================================ activity: monitoring and incidents -->
+<div class="fig" id="activity"><pre class="mermaid">
+flowchart TD
+  S((Start)) --> T["Every 4 seconds: take each trip on the road"]
+  T --> E["Compute ETA for every remaining stop<br/>(planned time × observed pace)"]
+  E --> R["Evaluate the problem rules<br/>(late, close, stuck, GPS lost, off route, breakdown)"]
+  R --> L{"Any problem<br/>that needs action?"}
+  L -- "No" --> W{"Only heads-ups?"}
+  W -- "Yes" --> WY["Light = Watch"]
+  W -- "No" --> WG["Light = On track"]
+  WY --> C{"Was an incident open<br/>and nobody picked it up?"}
+  WG --> C
+  C -- "Yes" --> FX["Close it: Fixed itself"]
+  C -- "No" --> P
+  FX --> P
+  L -- "Yes" --> RED["Light = Needs action"]
+  RED --> I{"Open incident of this<br/>type for the trip?"}
+  I -- "Yes" --> U["Update it (seen again)"]
+  I -- "No" --> N["Open incident and notify dispatchers"]
+  N --> D["Dispatcher: I'm on it"]
+  D --> F["Apply the main fix<br/>(new time · call driver · replacement truck)"]
+  F --> X["Incident closed and audited"]
+  U --> P["Publish TripsEvaluated after commit:<br/>the screens update on the JavaFX thread"]
+  X --> P
+  P --> Z((Wait 4 s))
+</pre></div>
+
+<!-- ============================================================ state: shipment lifecycle -->
+<div class="fig" id="shipment-states"><pre class="mermaid">
+stateDiagram-v2
+  direction LR
+  [*] --> CREATED : booked
+  CREATED --> PLANNED : put on a trip
+  PLANNED --> OUT_FOR_DELIVERY : driver starts the trip
+  PLANNED --> CREATED : trip cancelled
+  PLANNED --> CANCELLED
+  OUT_FOR_DELIVERY --> DELIVERED : delivered with recipient name
+  OUT_FOR_DELIVERY --> FAILED : could not deliver
+  OUT_FOR_DELIVERY --> PLANNED : moved to a replacement truck
+  FAILED --> CREATED : rebooked by the warehouse
+  CREATED --> CANCELLED
+  FAILED --> CANCELLED
+  DELIVERED --> [*]
+  CANCELLED --> [*]
+</pre></div>
+
+<!-- ============================================================ ER -->
+<div class="fig" id="er"><pre class="mermaid">
+erDiagram
+  WAREHOUSES ||--o{ VEHICLES : "home of"
+  WAREHOUSES ||--o{ DRIVERS : "home of"
+  WAREHOUSES ||--o{ TRIPS : "dispatches"
+  WAREHOUSES ||--o{ SHIPMENTS : "origin of"
+  USERS ||--o| DRIVERS : "signs in as"
+  VEHICLES ||--o{ TRIPS : "drives"
+  DRIVERS ||--o{ TRIPS : "drives"
+  TRIPS ||--|{ TRIP_STOPS : "has"
+  TRIPS ||--|{ ROUTE_VERSIONS : "routed by"
+  TRIPS ||--o{ SHIPMENTS : carries
+  TRIP_STOPS ||--o{ SHIPMENTS : "delivers"
+  TRIP_STOPS ||--o| DELIVERY_PROOFS : "proved by"
+  TRIPS ||--o{ INCIDENTS : raises
+  INCIDENTS ||--o{ INCIDENT_ACTIONS : "logs"
+  SHIPMENTS ||--o{ COMPLAINTS : "about"
+  VEHICLES ||--o{ MAINTENANCE_RECORDS : "workshop visits"
+  VEHICLES ||--o{ VEHICLE_LOCATIONS : "position history"
+
+  WAREHOUSES { bigint id PK
+    varchar code UK
+    varchar name
+    double lat
+    double lng
+    varchar desk_phone }
+  VEHICLES { bigint id PK
+    varchar registration UK
+    int capacity_kg
+    bigint home_warehouse_id FK
+    varchar status
+    boolean simulated }
+  DRIVERS { bigint id PK
+    bigint user_id FK
+    varchar full_name
+    date license_expiry
+    bigint home_warehouse_id FK }
+  USERS { bigint id PK
+    varchar username UK
+    varchar full_name
+    varchar role
+    bigint warehouse_id FK }
+  TRIPS { bigint id PK
+    varchar code UK
+    bigint vehicle_id FK
+    bigint driver_id FK
+    varchar status
+    datetime planned_start
+    int risk_score
+    varchar risk_band
+    int version
+    bigint live_vehicle UK
+    bigint live_driver UK }
+  TRIP_STOPS { bigint id PK
+    bigint trip_id FK
+    int seq
+    varchar kind
+    datetime eta
+    varchar status }
+  ROUTE_VERSIONS { bigint id PK
+    bigint trip_id FK
+    int version_no
+    boolean active
+    text geometry }
+  SHIPMENTS { bigint id PK
+    varchar tracking_no UK
+    bigint trip_id FK
+    bigint stop_id FK
+    varchar dest_pin
+    datetime deadline
+    varchar status
+    varchar customer_note }
+  DELIVERY_PROOFS { bigint id PK
+    bigint stop_id FK
+    varchar recipient_name }
+  INCIDENTS { bigint id PK
+    varchar code UK
+    varchar type
+    varchar status
+    bigint trip_id FK
+    int detection_count
+    int version
+    varchar open_key UK }
+  INCIDENT_ACTIONS { bigint id PK
+    bigint incident_id FK
+    varchar action
+    varchar actor }
+  COMPLAINTS { bigint id PK
+    varchar code UK
+    bigint shipment_id FK
+    varchar category
+    varchar status
+    varchar reply }
+  MAINTENANCE_RECORDS { bigint id PK
+    bigint vehicle_id FK
+    varchar kind
+    datetime started_at
+    datetime ended_at }
+  VEHICLE_LOCATIONS { bigint id PK
+    bigint vehicle_id FK
+    bigint trip_id FK
+    double lat
+    double lng
+    datetime recorded_at }
+</pre></div>
+
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: false, theme: 'neutral', fontFamily: '"Times New Roman", serif', fontSize: 15,
+    class: { useMaxWidth: false }, er: { useMaxWidth: false }, flowchart: { useMaxWidth: false, htmlLabels: true }, state: { useMaxWidth: false } });
+  await mermaid.run({ querySelector: '.mermaid' });
+  window.__diagramsReady = true;
+</script>
+</body></html>

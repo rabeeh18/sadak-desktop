@@ -19,7 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The web edition's icon sprite (Lucide icons), turned into JavaFX shapes. Each symbol's circles, lines,
+ * The icon sprite (Lucide icons), turned into JavaFX shapes. Each symbol's circles, lines,
  * rects and polylines are converted to one SVG path so it can be stroked like the original.
  */
 public final class Icons {

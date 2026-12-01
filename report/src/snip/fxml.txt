@@ -1,0 +1,22 @@
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.sadak.desktop.ui.fxml.AddDriverController" styleClass="panel-body" spacing="10">
+    <VBox spacing="4">
+        <Label text="Full name" styleClass="field-label"/>
+        <TextField fx:id="fullName" maxWidth="Infinity"/>
+    </VBox>
+
+    ...
+
+    <Button fx:id="addButton" text="Add driver" styleClass="btn, btn-primary" onAction="#add"/>
+</VBox>
+
+    @FXML
+    private TextField fullName;
+    @FXML
+    private TextField phone;
+
+    ...
+
+            FXMLLoader loader = new FXMLLoader(AddDriverController.class.getResource("/com/sadak/desktop/ui/fxml/AddDriver.fxml"));
+            Node root = loader.load();
+            AddDriverController c = loader.getController();
