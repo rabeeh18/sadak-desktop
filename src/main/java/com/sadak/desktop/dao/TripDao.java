@@ -161,6 +161,12 @@ public class TripDao {
         return t;
     }
 
+    /** Only the warehouse (one query), for the monitoring loop which needs its name and city. */
+    public Trip withWarehouse(Trip t) {
+        t.warehouse = warehouses.get(t.warehouseId);
+        return t;
+    }
+
     public Trip withResources(Trip t) {
         t.warehouse = warehouses.get(t.warehouseId);
         t.vehicle = vehicles.get(t.vehicleId);

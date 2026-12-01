@@ -336,52 +336,109 @@ public class TowerScreen extends Screen {
         return l;
     }
 
-    private void renderTrips() {
-        List<TripSummary> rows = new ArrayList<>(summaries);
-        Map<String, Integer> rank = Map.of("HIGH", 2, "MEDIUM", 1, "LOW", 0);
-        rows.sort((a, b) -> rank.get(b.riskBand()) - rank.get(a.riskBand()) != 0 ? rank.get(b.riskBand()) - rank.get(a.riskBand())
-            : b.riskScore() != a.riskScore() ? b.riskScore() - a.riskScore() : a.code().compareTo(b.code()));
-        tripCount.setText(String.valueOf(rows.size()));
-        tripRows.getChildren().clear();
-        if (rows.isEmpty()) {
-            tripRows.getChildren().add(Ui.empty("No trips on the road", "Planned trips depart at their start time."));
-            return;
-        }
-        for (TripSummary t : rows) {
-            VBox status = new VBox(3, Ui.light(t.riskBand(), t.riskScore()));
-            status.getChildren().get(0).getStyleClass().add("light-sm");
-            if (t.reasons() != null && !t.reasons().isEmpty()) {
-                Label why = Ui.wrap(t.reasons().get(0).label(), "cell-sub");
-                why.setStyle("-fx-font-size: 11px;");
-                status.getChildren().add(why);
-            }
-            fixed(status, 100);
-            Label plate = Ui.plate(t.registration().length() > 7 ? t.registration().substring(t.registration().length() - 7) : t.registration());
+    /** One row of the trip list, kept between monitoring passes so only changed text is redrawn (no blinking). */
+    private final class TripRow {
+        final HBox row;
+        final Label light = Ui.light("LOW", 0);
+        final Label why = Ui.wrap("", "cell-sub");
+        final Label code = Ui.label("", "code");
+        final Label plate = Ui.plate("");
+        final Label route = Ui.label("", "cell-sub");
+        final Label dev = Ui.label("", "dev");
+        final Label stops = Ui.label("", "cell-sub");
+        final Label cond = Ui.label("");
+        final Region bar = Ui.progress(0);
+        final Label grid = Ui.gridRef("");
+        String key = "";
+
+        TripRow(long tripId) {
+            light.getStyleClass().add("light-sm");
+            why.setStyle("-fx-font-size: 11px;");
             plate.getStyleClass().add("plate-sm");
-            HBox codeLine = new HBox(6, Ui.label(t.code(), "code"), plate);
+            cond.setStyle("-fx-font-size: 12px;");
+            VBox status = new VBox(3, light, why);
+            fixed(status, 100);
+            HBox codeLine = new HBox(6, code, plate);
             codeLine.setAlignment(Pos.CENTER_LEFT);
-            Label route = Ui.label(t.route(), "cell-sub");
             VBox trip = new VBox(2, codeLine, route);
             HBox.setHgrow(trip, Priority.ALWAYS);
             trip.setMinWidth(80);
-            Label dev = t.lateMin() != null ? Ui.label("+" + t.lateMin() + " min late", "dev", "late") : Ui.label(Fmt.delta(t.deviationMin()), "dev");
-            VBox vs = new VBox(2, dev, Ui.label(t.stopsDone() + "/" + t.stopsTotal() + " stops", "cell-sub"));
+            VBox vs = new VBox(2, dev, stops);
             vs.setAlignment(Pos.TOP_RIGHT);
             fixed(vs, 78);
-            Label cond = Ui.label(t.condition(), conditionStyle(t.condition()));
-            cond.setStyle("-fx-font-size: 12px;");
-            Region bar = Ui.progress(t.progress());
             VBox condition = new VBox(4, cond, bar);
             fixed(condition, 92);
-            Label grid = Ui.gridRef(t.grid());
             fixed(grid, 30);
-            HBox row = new HBox(6, status, trip, vs, condition, grid);
+            row = new HBox(6, status, trip, vs, condition, grid);
             row.getStyleClass().add("trip-row");
-            if (selected != null && selected == t.tripId()) {
-                row.getStyleClass().add("selected");
+            row.setOnMouseClicked(e -> select(tripId));
+        }
+
+        void update(TripSummary t) {
+            String next = String.join("|", t.riskBand(), String.valueOf(t.riskScore()), t.reasons().isEmpty() ? "" : t.reasons().get(0).label(),
+                t.code(), t.registration(), t.route(), String.valueOf(t.lateMin()), String.valueOf(t.deviationMin()),
+                String.valueOf(t.stopsDone()), String.valueOf(t.stopsTotal()), t.condition(), String.valueOf(t.progress()), t.grid());
+            if (next.equals(key)) {
+                return;
             }
-            row.setOnMouseClicked(e -> select(t.tripId()));
-            tripRows.getChildren().add(row);
+            key = next;
+            Label fresh = Ui.light(t.riskBand(), t.riskScore());
+            light.setText(fresh.getText());
+            light.setGraphic(fresh.getGraphic());
+            light.setTooltip(fresh.getTooltip());
+            light.getStyleClass().removeAll("band-LOW", "band-MEDIUM", "band-HIGH");
+            light.getStyleClass().add("band-" + (t.riskBand().equals("CRITICAL") ? "HIGH" : t.riskBand()));
+            boolean hasWhy = t.reasons() != null && !t.reasons().isEmpty();
+            why.setText(hasWhy ? t.reasons().get(0).label() : "");
+            why.setVisible(hasWhy);
+            why.setManaged(hasWhy);
+            code.setText(t.code());
+            plate.setText(t.registration().length() > 7 ? t.registration().substring(t.registration().length() - 7) : t.registration());
+            route.setText(t.route());
+            dev.setText(t.lateMin() != null ? "+" + t.lateMin() + " min late" : Fmt.delta(t.deviationMin()));
+            dev.getStyleClass().remove("late");
+            if (t.lateMin() != null) {
+                dev.getStyleClass().add("late");
+            }
+            stops.setText(t.stopsDone() + "/" + t.stopsTotal() + " stops");
+            cond.setText(t.condition());
+            cond.getStyleClass().removeAll("cond-red", "cond-orange", "cond-blue", "cond-ink");
+            cond.getStyleClass().add(conditionStyle(t.condition()));
+            Region fill = (Region) ((StackPane) bar).getChildren().get(0);
+            fill.maxWidthProperty().bind(((StackPane) bar).widthProperty().multiply(Math.max(0, Math.min(100, t.progress())) / 100.0));
+            grid.setText(t.grid());
+        }
+    }
+
+    private final Map<Long, TripRow> rowsById = new HashMap<>();
+
+    private void renderTrips() {
+        List<TripSummary> rows = new ArrayList<>(summaries);
+        Map<String, Integer> rank = Map.of("HIGH", 2, "CRITICAL", 2, "MEDIUM", 1, "LOW", 0);
+        rows.sort((a, b) -> rank.get(b.riskBand()) - rank.get(a.riskBand()) != 0 ? rank.get(b.riskBand()) - rank.get(a.riskBand())
+            : b.riskScore() != a.riskScore() ? b.riskScore() - a.riskScore() : a.code().compareTo(b.code()));
+        tripCount.setText(String.valueOf(rows.size()));
+        if (rows.isEmpty()) {
+            rowsById.clear();
+            tripRows.getChildren().setAll(Ui.empty("No trips on the road", "Planned trips depart at their start time."));
+            return;
+        }
+        List<Node> ordered = new ArrayList<>();
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        for (TripSummary t : rows) {
+            TripRow r = rowsById.computeIfAbsent(t.tripId(), TripRow::new);
+            r.update(t);
+            r.row.getStyleClass().remove("selected");
+            if (selected != null && selected == t.tripId()) {
+                r.row.getStyleClass().add("selected");
+            }
+            ordered.add(r.row);
+            seen.add(t.tripId());
+        }
+        rowsById.keySet().removeIf(id -> !seen.contains(id));
+        // Only touch the list when the order or the set of trips changed.
+        if (!tripRows.getChildren().equals(ordered)) {
+            tripRows.getChildren().setAll(ordered);
         }
     }
 

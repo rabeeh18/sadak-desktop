@@ -156,7 +156,6 @@ public class MonitoringService {
         if (trip == null || trip.status != TripStatus.IN_PROGRESS) {
             return null;
         }
-        trip.warehouse = null;
         List<Shipment> open = shipments.byTripAndStatuses(trip.id, List.of(ShipmentStatus.OUT_FOR_DELIVERY));
         EtaCalculator.TripEta eta = etaCalculator.compute(lt, trip.delayAdjustMin, now);
         Integer deviation = null;
@@ -204,7 +203,7 @@ public class MonitoringService {
             }
             condition = condition(lt, assessment);
         }
-        String warehouseName = trips.withResources(trip).warehouse.name;
+        String warehouseName = trips.withWarehouse(trip).warehouse.name;
         Instant nextEta = nextStop == null ? null : eta.byStop().get(nextStop.id);
         TripSummary summary = new TripSummary(trip.id, trip.code, trip.status.name(),
             lt.vehicleId, lt.registration, lt.driverName, warehouseName, trip.routeName(),

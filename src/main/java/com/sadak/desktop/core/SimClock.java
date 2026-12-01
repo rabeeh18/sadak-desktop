@@ -48,10 +48,13 @@ public final class SimClock {
         paused = false;
     }
 
-    /** Restores a saved simulated time; never goes back before real time. */
+    /**
+     * Restores a saved simulated time. Unlike the always-on web server, the desktop app is closed between
+     * sessions, so the demo day carries on from where it stopped instead of jumping to today's date
+     * (which would make every trip of the saved day hours late).
+     */
     public synchronized void restore(Instant savedSimNow, double savedSpeed, boolean savedPaused) {
-        Instant realNow = Instant.now();
-        anchorSim = savedSimNow != null && savedSimNow.isAfter(realNow) ? savedSimNow : realNow;
+        anchorSim = savedSimNow != null ? savedSimNow : Instant.now();
         anchorRealNanos = System.nanoTime();
         speed = Math.max(MIN_SPEED, Math.min(MAX_SPEED, savedSpeed));
         paused = savedPaused;

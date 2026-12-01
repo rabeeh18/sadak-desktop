@@ -36,6 +36,11 @@ public class MapView extends StackPane {
             }
         }
 
+        /** Lets the page write to the app log (tile errors and the like). */
+        public void log(Object message) {
+            java.util.logging.Logger.getLogger(MapView.class.getName()).info("map: " + message);
+        }
+
         public void picked(Object lat, Object lng) {
             if (lat instanceof Number a && lng instanceof Number b) {
                 javafx.application.Platform.runLater(() -> onPick.accept(a.doubleValue(), b.doubleValue()));

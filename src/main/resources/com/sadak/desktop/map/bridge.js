@@ -99,9 +99,21 @@
     const label = trip ? trip.code : (state.vehicles.get(m._pos && m._pos.v) || {}).registration || '';
     const stale = p && p.stale;
     const selected = state.selected !== null && trip && state.selected === trip.tripId;
-    const key = [band, label, Math.round(((p && p.h) || 0) / 10), stale, selected, dimmed(trip)].join('|');
-    if (m._key === key) return;
+    const heading = (p && p.h) || 0;
+    // The icon is rebuilt only when its look changes; a turn just rotates the arrow already on the map,
+    // so markers do not blink every second.
+    const key = [band, label, stale, selected, dimmed(trip)].join('|');
+    if (m._key === key) {
+      const el = m.getElement();
+      const arrow = el && el.querySelector('.sym-arrow');
+      if (arrow && m._heading !== Math.round(heading)) {
+        arrow.style.transform = 'rotate(' + heading + 'deg)';
+        m._heading = Math.round(heading);
+      }
+      return;
+    }
     m._key = key;
+    m._heading = Math.round(heading);
     const states = [stale ? 'stale' : '', selected ? 'selected' : '', dimmed(trip) ? 'dim' : ''].filter(Boolean).join(' is-');
     m.setIcon(SheetMap.vehicleIcon(label, band, (p && p.h) || 0, states));
     m.setZIndexOffset(selected ? 1000 : (band === 'HIGH' ? 300 : 0));

@@ -62,23 +62,30 @@
       boxZoom: false,
       keyboard: opts.interactive,
       zoomSnap: 0.25,
+      fadeAnimation: false,
       preferCanvas: false
     });
     map.attributionControl.setPrefix(false);
     // Desktop edition: OpenStreetMap tiles, switching to CARTO's OSM-based tiles if the OSM servers refuse
     // requests from the embedded browser (they can, without a web page referrer).
+    // keepBuffer holds more tiles around the view so panning and resizing do not drop to grey.
     const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 18,
+      maxZoom: 18, keepBuffer: 6, opacity: 0.8,
       attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
-    let tileErrors = 0;
-    osm.on('tileerror', () => {
-      if (++tileErrors === 4) {
-        map.removeLayer(osm);
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', {
-          maxZoom: 18, subdomains: 'abcd',
-          attribution: '© OpenStreetMap contributors © CARTO'
-        }).addTo(map);
+    // A tile the OSM server refuses (it rate-limits embedded browsers) is fetched once from CARTO's copy of
+    // the same OpenStreetMap data instead of staying grey.
+    let loaded = 0, failed = 0;
+    osm.on('tileload', () => { loaded++; });
+    setTimeout(() => { if (window.javaApp) window.javaApp.log('tiles loaded ' + loaded + ', failed ' + failed); }, 15000);
+    osm.on('tileerror', e => {
+      failed++;
+      if (failed <= 3 && window.javaApp) window.javaApp.log('tile error ' + (e.tile && e.tile.src));
+      const t = e.tile;
+      if (t && !t.dataset.fallback) {
+        t.dataset.fallback = '1';
+        const c = e.coords;
+        t.src = 'https://' + 'abcd'[(c.x + c.y) % 4] + '.basemaps.cartocdn.com/rastertiles/voyager/' + c.z + '/' + c.x + '/' + c.y + '.png';
       }
     });
     L.control.scale({ metric: true, imperial: false, position: 'bottomleft' }).addTo(map);

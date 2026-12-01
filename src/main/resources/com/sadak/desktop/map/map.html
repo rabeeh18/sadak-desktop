@@ -15,12 +15,21 @@
   }
   html, body { margin: 0; height: 100%; background: var(--paper); font: 12px/1.3 var(--font); overflow: hidden; }
   #sheet { position: absolute; inset: 0; }
+  /* Desktop: the embedded browser repaints CSS filters and endless animations in software on every frame,
+     which made the map flicker. The faded survey-sheet look comes from tile opacity over the paper colour
+     instead, and the ripple around trucks that need action is drawn as a still ring. */
+  .sheet .leaflet-tile-pane { filter: none !important; }
+  .sheet-map, .leaflet-container { background: #ece7d6 !important; }
+  .sym-vehicle.band-HIGH .sym-ring, .sym-vehicle.band-CRITICAL .sym-ring { animation: none !important; opacity: .55; transform: scale(1.15); }
   .you { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--survey-blue); background: rgba(27, 92, 158, .25); box-sizing: border-box; }
 </style>
 <link rel="stylesheet" href="map.css">
 </head>
 <body>
 <div id="sheet"></div>
+<!-- JavaFX's WebView draws CSS 3D transforms unreliably: tiles and markers placed with translate3d blink and
+     go missing. This must be set before Leaflet loads so it positions everything with 2D transforms. -->
+<script>window.L_DISABLE_3D = true;</script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="sheetmap.js"></script>
 <script src="bridge.js"></script>

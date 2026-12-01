@@ -24,7 +24,7 @@ public class DeskShipmentsScreen extends ShipmentsScreen {
 
     @Override
     protected void subtitle(long waiting) {
-        String name = Db.read(() -> app.warehouseDao.get(scope()).name);
+        String name = shell().user().warehouseName;
         sub.setText("Parcels leaving " + name + ". " + waiting + " waiting for planning.");
     }
 }

@@ -60,7 +60,8 @@ public final class Db {
         url = config.get("db.url");
         user = config.get("db.user");
         password = config.get("db.password");
-        int size = config.getInt("db.pool-size");
+        // Background jobs and the screens share the pool; fewer than 12 makes screens wait behind monitoring.
+        int size = Math.max(12, config.getInt("db.pool-size"));
         pool = new ArrayBlockingQueue<>(size);
         for (int i = 0; i < size; i++) {
             pool.add(open());
